@@ -1,0 +1,68 @@
+[workspace]
+resolver = "3"
+members = ["report/rust"]
+exclude = ["report/python", "report/wasm", "report/query-wasm", ".deps/tcl-lsp", ".deps/tcl-lsp/rust/*", ".deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/*"]
+
+[workspace.package]
+publish = false
+version = "0.1.0"
+edition = "2024"
+# 2024 is the current Rust edition (editions ship ~every 3 years: 2015 / 2018 /
+# 2021 / 2024). MSRV tracks the toolchain the workspace is built and tested
+# against — the floating `stable` pinned by rust-toolchain.toml — so it bumps
+# whenever stable does. Current stable is 1.100.1, released 2026-11-27.
+# (≥ 1.85 was already required for salsa 0.28 / tcl-lsp-db and the runtime/rust
+# port's is_none_or.)
+#
+# Because CI resolves `stable` at run time, a new release can start failing
+# pr-gate's `cargo clippy -D warnings` on untouched code the day it lands: 1.98
+# widened `redundant_closure_for_method_calls`. `rustup update` before
+# debugging a clippy failure you cannot reproduce locally.
+rust-version = "1.100.1"
+license = "MIT"
+repository = "https://github.com/bitwisecook/bigip-report"
+authors = ["tcl-lsp contributors", "bigip-report contributors"]
+
+[workspace.dependencies]
+tcl-bigip-io = { path = ".deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/tcl-bigip-io" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+# The #1657 taskdump evidence hook is gated on cfgs set only by local evidence
+# builds (RUSTFLAGS="--cfg tokio_unstable --cfg tokio_taskdump"); declared so
+# ordinary builds do not warn on the gate.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(tokio_unstable)", "cfg(tokio_taskdump)"] }
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Not useful in this codebase:
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# CI-only server build for the VS Code extension suite: release-grade
+# optimisation without thin LTO / single codegen unit, which cost ~3 minutes
+# of link time per CI run for a binary that only needs to be functionally
+# fast, not shipping-grade.  Shipping binaries (build-server-matrix, local
+# `make rust-server`) stay on the real release profile above.
+[profile.ci]
+inherits = "release"
+lto = false
+codegen-units = 16
+
+# Test builds keep only line tables (panic backtraces still resolve), not full
+# debuginfo — this roughly halves compile+link time and shrinks the nextest
+# archive that CI ships between the build and partitioned-test jobs.
+[patch."https://github.com/bitwisecook/tcl-lsp"]
+tcl-core-types = { path = ".deps/tcl-lsp/rust/tcl-core-types" }
+tcl-compiler = { path = ".deps/tcl-lsp/rust/tcl-compiler" }
+tcl-dialect = { path = ".deps/tcl-lsp/rust/tcl-dialect" }
+tcl-lexer = { path = ".deps/tcl-lsp/rust/tcl-lexer" }
+tcl-registry = { path = ".deps/tcl-lsp/rust/tcl-registry" }
+tcl-irules = { path = ".deps/tcl-lsp/rust/tcl-irules" }
+tcl-syntax = { path = ".deps/tcl-lsp/rust/tcl-syntax" }
+tcl-sslictcl = { path = ".deps/tcl-lsp/rust/tcl-sslictcl" }

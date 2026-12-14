@@ -1,0 +1,48 @@
+name: Check report builds
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - name: Check out the SHA-256 repository
+        run: |
+          git clone --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          git fetch --no-tags origin "$GITHUB_REF"
+          git checkout --detach "$GITHUB_SHA"
+      - run: make setup
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          toolchain: stable
+          target: wasm32-unknown-unknown
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build and check shared assets
+        run: |
+          npm install -g corepack
+          corepack enable npm
+          make assets
+          git diff --exit-code -- report/frontend/dist
+      - run: make test
+      - name: Check Python binding
+        run: cargo check --locked --all-targets --manifest-path report/python/Cargo.toml
+      - name: Check browser bindings
+        run: |
+          source .deps/tcl-lsp/scripts/dev/wasm-cc-env.sh
+          wasm_cc_prepare
+          cargo check --locked --target wasm32-unknown-unknown --manifest-path report/wasm/Cargo.toml
+          cargo check --locked --target wasm32-unknown-unknown --manifest-path report/query-wasm/Cargo.toml

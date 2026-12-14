@@ -1,0 +1,10 @@
+/.deps/
+/target/
+/report-wheels/
+/dist/
+.venv/
+__pycache__/
+node_modules
+/report/wasm/dist/
+/report/python/python/f5report/vendor/
+/report/python/python/f5report/templates/
