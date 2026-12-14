@@ -16,6 +16,7 @@ CONF1 = str(DATA / "device-01.bigip.conf")
 
 
 def test_version_exposed():
+    assert f5report.__version__ == f5report._engine.__package_version__
     assert isinstance(f5report._engine.__version__, str)
     assert f5report.engine_version() == f5report._engine.__version__
 

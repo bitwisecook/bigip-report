@@ -137,7 +137,6 @@ dependencies = [
  "tcl-lsp-core",
  "tcl-registry",
  "tcl-sslictcl",
- "tcl-version",
 ]
 
 [[package]]
@@ -1500,7 +1499,7 @@ dependencies = [
 
 [[package]]
 name = "tcl-bigip-query"
-version = "0.1.0"
+version = "2.2.7"
 dependencies = [
  "base64 0.23.1",
  "indexmap",
@@ -1754,10 +1753,6 @@ dependencies = [
 
 [[package]]
 name = "tcl-userdirs"
-version = "0.1.0"
-
-[[package]]
-name = "tcl-version"
 version = "0.1.0"
 
 [[package]]

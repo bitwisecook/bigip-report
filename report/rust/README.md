@@ -11,7 +11,7 @@ support / security incident-response references plus a UCS forensic
 — with no server and no external assets.
 
 The heavy lifting (config parsing, object projection, the `referenced_by`
-reference-graph walk) is done by [`tcl-bigip-query`](https://github.com/bitwisecook/f5q-rs/tree/e420c0309ccea88e27306dd19c5f026763c28aa188151491630d5ab72f764f6e/rust/tcl-bigip-query); this
+reference-graph walk) is done by [`tcl-bigip-query`](https://github.com/bitwisecook/f5q-rs/tree/main/rust/tcl-bigip-query); this
 crate only *shapes* that output into a model and *renders* it. It is pure Rust
 and builds for wasm32, which is what lets the whole pipeline run in the browser
 via [`bigip-report-wasm`](../wasm).

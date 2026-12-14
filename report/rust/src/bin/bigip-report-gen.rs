@@ -119,7 +119,7 @@ fn parse_args() -> Result<Args, ExitCode> {
             "--version" => {
                 println!(
                     "bigip-report-gen {} (engine {})",
-                    bigip_report_gen_rust::GIT_DESCRIBE,
+                    env!("CARGO_PKG_VERSION"),
                     bigip_report_gen_rust::ENGINE_VERSION
                 );
                 return Err(ExitCode::SUCCESS);

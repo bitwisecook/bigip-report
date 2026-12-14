@@ -50,10 +50,6 @@ crate-type = ["cdylib"]
 # the subset of the C-API covered by the limited API, so nothing here needs the
 # full, version-specific C-API.
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
-# Resolves the release version from the git tag. The workspace manifest carries
-# 0.1.0 and is never bumped (releases are tag-only), so CARGO_PKG_VERSION would
-# make `f5-report --version` report `engine 0.1.0` forever.
-tcl-version = { path = "../../.deps/tcl-lsp/rust/tcl-version" }
 tcl-bigip = { path = "../../.deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/tcl-bigip" }
 tcl-bigip-io = { path = "../../.deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/tcl-bigip-io" }
 tcl-bigip-query = { path = "../../.deps/tcl-lsp/rust/.deps/f5q-rs/rust/tcl-bigip-query" }

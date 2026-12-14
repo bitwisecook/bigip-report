@@ -70,11 +70,7 @@ let wasm_bindgen = (function(exports) {
     exports.build_architecture = build_architecture;
 
     /**
-     * The engine version string (for the console's status line).
-     *
-     * `tcl_version::VERSION`, not `CARGO_PKG_VERSION`: the workspace manifest
-     * carries `0.1.0` and is never bumped (releases are tag-only), so the manifest
-     * version would report `0.1.0` forever. `tcl-version` resolves the tag instead.
+     * The F5Q version shown in the console.
      * @returns {string}
      */
     function engine_version() {

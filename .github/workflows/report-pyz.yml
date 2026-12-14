@@ -38,15 +38,6 @@ jobs:
         shell: bash
         run: bash scripts/dev/sync-tcl-lsp.sh
 
-      # Stamp the version from a PRISTINE tree, before anything below regenerates
-      # tracked files (build-wasm.sh rewrites assets/, the front-end build rewrites
-      # dist/). `tcl-version` prefers TCL_LSP_VERSION over `git describe`, so it
-      # cannot later mistake CI's own build output for a developer's edits and mark
-      # a published build `.dirty`.
-      - name: Stamp the release version
-        shell: bash
-        run: echo "TCL_LSP_VERSION=$(git describe --tags --always)" >> "$GITHUB_ENV"
-
       - name: Remove unused runner Homebrew tap
         if: runner.os == 'macOS'
         shell: bash
@@ -176,15 +167,6 @@ jobs:
       - name: Fetch pinned Tcl and BIG-IP libraries
         shell: bash
         run: bash scripts/dev/sync-tcl-lsp.sh
-
-      # Stamp the version from a PRISTINE tree, before anything below regenerates
-      # tracked files (build-wasm.sh rewrites assets/, the front-end build rewrites
-      # dist/). `tcl-version` prefers TCL_LSP_VERSION over `git describe`, so it
-      # cannot later mistake CI's own build output for a developer's edits and mark
-      # a published build `.dirty`.
-      - name: Stamp the release version
-        shell: bash
-        run: echo "TCL_LSP_VERSION=$(git describe --tags --always)" >> "$GITHUB_ENV"
 
       # The runner image ships a pinned stable (currently 1.96.1) and
       # `rust-toolchain.toml`'s `channel = "stable"` resolves to *that*, not to
