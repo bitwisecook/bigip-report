@@ -22,9 +22,9 @@ use base64::Engine as _;
 use jiff::Timestamp;
 
 use bigip_archive::{
-    MemberScope, PassphraseOptions, is_pgp_bytes, is_ucs_bytes, list_ucs_members, read_ucs_member,
-    resolve_passphrase, ucs_archive_to_scf,
+    MemberScope, is_pgp_bytes, is_ucs_bytes, list_ucs_members, read_ucs_member, ucs_archive_to_scf,
 };
+use bigip_archive_input::{PassphraseOptions, resolve_passphrase};
 use bigip_conf::model::ModelObject;
 use bigip_conf::parser::driver::parse_bigip_conf;
 use bigip_conf::vex::{self, Coverage, Rules};

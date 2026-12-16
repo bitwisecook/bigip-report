@@ -18,14 +18,22 @@
 
 use wasm_bindgen::prelude::*;
 
-use bigip_archive::{
-    PassphraseOptions, is_pgp_bytes, is_ucs_bytes, resolve_passphrase, ucs_archive_to_scf,
-};
+use bigip_archive::{UcsError, is_pgp_bytes, is_ucs_bytes, ucs_archive_to_scf};
 use bigip_conf::vex::{Coverage, Rules, bundled_rules};
 use bigip_report::{
     RenderOptions, Source, VexOptions, build_report_with_vex, count_encrypted_secrets,
     decrypt_secrets as report_decrypt_secrets,
 };
+
+fn archive_passphrase(passphrase: &str) -> Result<String, UcsError> {
+    if passphrase.is_empty() {
+        return Err(UcsError(
+            "this UCS archive is encrypted and requires a passphrase; pass it explicitly"
+                .to_owned(),
+        ));
+    }
+    Ok(passphrase.to_owned())
+}
 
 /// Turn one uploaded file into SCF text.
 ///
@@ -48,12 +56,7 @@ pub fn extract_source(name: &str, bytes: &[u8], passphrase: &str) -> Result<Stri
         .is_some_and(|e| e.eq_ignore_ascii_case("ucs"));
 
     if is_pgp_bytes(bytes) || (is_ucs_bytes(bytes) && is_ucs_ext) {
-        let opts = PassphraseOptions {
-            explicit: (!passphrase.is_empty()).then(|| passphrase.to_owned()),
-            allow_prompt: false,
-            ..PassphraseOptions::default()
-        };
-        let provider = move || resolve_passphrase(&opts);
+        let provider = || archive_passphrase(passphrase);
         ucs_archive_to_scf(bytes, &provider, false, name).map_err(|e| JsError::new(&e.to_string()))
     } else {
         Ok(String::from_utf8_lossy(bytes).into_owned())
@@ -94,12 +97,7 @@ pub fn extract_cert_files(
         return Ok("{}".to_string());
     }
 
-    let opts = PassphraseOptions {
-        explicit: (!passphrase.is_empty()).then(|| passphrase.to_owned()),
-        allow_prompt: false,
-        ..PassphraseOptions::default()
-    };
-    let provider = move || resolve_passphrase(&opts);
+    let provider = || archive_passphrase(passphrase);
 
     let config = parse_bigip_conf(scf, "Common");
     let mut map: BTreeMap<String, String> = BTreeMap::new();
@@ -155,12 +153,7 @@ pub fn extract_files(name: &str, bytes: &[u8], passphrase: &str) -> Result<Strin
         return Ok("[]".to_string());
     }
 
-    let opts = PassphraseOptions {
-        explicit: (!passphrase.is_empty()).then(|| passphrase.to_owned()),
-        allow_prompt: false,
-        ..PassphraseOptions::default()
-    };
-    let provider = move || resolve_passphrase(&opts);
+    let provider = || archive_passphrase(passphrase);
 
     let entries = list_ucs_members(bytes, &provider, name, MemberScope::Forensic)
         .map_err(|e| JsError::new(&e.to_string()))?;

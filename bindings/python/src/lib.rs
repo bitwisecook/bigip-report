@@ -24,10 +24,8 @@ use pyo3::exceptions::{PyException, PyIOError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyString, PyTuple};
 
-use bigip_archive::{
-    PassphraseOptions, is_pgp_bytes, is_ucs_bytes, read_ucs_member, resolve_passphrase,
-    ucs_archive_to_scf,
-};
+use bigip_archive::{is_pgp_bytes, is_ucs_bytes, read_ucs_member, ucs_archive_to_scf};
+use bigip_archive_input::{PassphraseOptions, resolve_passphrase};
 use f5q_query::value::Value;
 use f5q_query::{InputSpec, QueryOptions, SideInput, run_query};
 

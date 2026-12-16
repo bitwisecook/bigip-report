@@ -13,7 +13,8 @@ repository = "https://github.com/bitwisecook/bigip-report"
 authors = ["tcl-lsp contributors", "bigip-report contributors"]
 
 [workspace.dependencies]
-bigip-archive = { path = ".deps/bigip-conf-tree-rs/crates/bigip-archive" }
+bigip-archive = { path = ".deps/bigip-archive-rs/crates/bigip-archive" }
+bigip-archive-input = { path = ".deps/bigip-archive-rs/crates/bigip-archive-input" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

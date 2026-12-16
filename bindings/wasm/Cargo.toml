@@ -43,7 +43,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 bigip-report = { path = "../../crates/bigip-report" }
-bigip-archive = { path = "../../.deps/bigip-conf-tree-rs/crates/bigip-archive" }
+bigip-archive = { path = "../../.deps/bigip-archive-rs/crates/bigip-archive" }
 # Parse the SCF for `sys file ssl-cert` cache-paths so the matching PEM can be
 # pulled out of the UCS filestore for the certs tab.
 bigip-conf = { path = "../../.deps/bigip-conf-rs/crates/bigip-conf" }

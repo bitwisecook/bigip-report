@@ -69,12 +69,13 @@ minijinja = { version = "3", default-features = false, features = ["builtins", "
 # `cli` feature so the wasm/library builds (which never touch the filesystem)
 # don't pull it in.
 bigip-archive = { workspace = true, optional = true }
+bigip-archive-input = { workspace = true, optional = true }
 
 [features]
 # The native command-line generator (`bigip-report-gen`). Off by default so the
 # default `cargo build` (and the wasm / PyO3 consumers, which render in-process
 # and are time-free) stay lean; the CLI alone reads the system clock.
-cli = ["dep:bigip-archive", "bigip-conf/vex-export"]
+cli = ["dep:bigip-archive", "dep:bigip-archive-input", "bigip-conf/vex-export"]
 
 [dev-dependencies]
 # Load the shared UCS fixtures the Python f5report tests use, so the port is

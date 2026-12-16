@@ -51,7 +51,8 @@ crate-type = ["cdylib"]
 # full, version-specific C-API.
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
 bigip-conf = { path = "../../.deps/bigip-conf-rs/crates/bigip-conf" }
-bigip-archive = { path = "../../.deps/bigip-conf-tree-rs/crates/bigip-archive" }
+bigip-archive = { path = "../../.deps/bigip-archive-rs/crates/bigip-archive" }
+bigip-archive-input = { path = "../../.deps/bigip-archive-rs/crates/bigip-archive-input" }
 f5q-query = { path = "../../.deps/f5q-rs/crates/f5q-query" }
 # The Rust report generator — reused here only for its architecture/tier
 # detection (`build_architecture`), so the Python report exposes the same
