@@ -36,13 +36,13 @@ jobs:
           npm install -g corepack
           corepack enable npm
           make assets
-          git diff --exit-code -- report/frontend/dist
+          git diff --exit-code -- frontend/dist
       - run: make test
       - name: Check Python binding
-        run: cargo check --locked --all-targets --manifest-path report/python/Cargo.toml
+        run: cargo check --locked --all-targets --manifest-path bindings/python/Cargo.toml
       - name: Check browser bindings
         run: |
           source .deps/tcl-lsp/scripts/dev/wasm-cc-env.sh
           wasm_cc_prepare
-          cargo check --locked --target wasm32-unknown-unknown --manifest-path report/wasm/Cargo.toml
-          cargo check --locked --target wasm32-unknown-unknown --manifest-path report/query-wasm/Cargo.toml
+          cargo check --locked --target wasm32-unknown-unknown --manifest-path bindings/wasm/Cargo.toml
+          cargo check --locked --target wasm32-unknown-unknown --manifest-path bindings/query-wasm/Cargo.toml

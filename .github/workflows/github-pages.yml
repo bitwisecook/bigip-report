@@ -42,10 +42,10 @@ jobs:
       - name: Create and verify the demo site
         run: |
           mkdir -p site/bigip-report-generator site/bigip-report-demo
-          cp report/wasm/dist/index.html site/bigip-report-generator/index.html
-          cargo run --locked --release -p bigip-report-gen-rust --features cli -- \
-            report/python/tests/data/lab-device-01.ucs \
-            report/python/tests/data/lab-device-02.ucs \
+          cp bindings/wasm/dist/index.html site/bigip-report-generator/index.html
+          cargo run --locked --release -p bigip-report --features cli -- \
+            fixtures/report/lab-device-01.ucs \
+            fixtures/report/lab-device-02.ucs \
             -o site/bigip-report-demo/index.html
           cat > site/index.html <<'HTML'
           <!doctype html>
@@ -59,10 +59,10 @@ jobs:
           </ul>
           </html>
           HTML
-          cd report/frontend
+          cd frontend
           npx playwright install --with-deps chromium
           cd ../..
-          node report/wasm/test/pages-boot.mjs site
+          node bindings/wasm/test/pages-boot.mjs site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site

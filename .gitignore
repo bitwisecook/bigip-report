@@ -5,6 +5,6 @@
 .venv/
 __pycache__/
 node_modules
-/report/wasm/dist/
-/report/python/python/f5report/vendor/
-/report/python/python/f5report/templates/
+/bindings/wasm/dist/
+/bindings/python/python/f5report/vendor/
+/bindings/python/python/f5report/templates/
