@@ -43,11 +43,7 @@ bigip-f5mku = { path = "../../.deps/bigip-conf-rs/crates/bigip-f5mku", default-f
 # `alloc` + `password-hash` (no `getrandom` — verification needs no
 # randomness, keeping the wasm build entropy-free like `bigip-f5mku` above).
 sha-crypt = "0.6"
-# `$1$` MD5-crypt (older BIG-IP / Linux accounts) is implemented locally in
-# `crypt.rs` on top of the plain MD5 digest — the algorithm has no established
-# maintained pure-Rust crate, but is small, has no randomness, and is
-# unit-tested against real `crypt(3)` output.
-md-5 = "0.11"
+pwhash = "1"
 regex = "1"
 ipnet = "2"
 base64 = "0.23"
@@ -83,6 +79,7 @@ cli = ["dep:bigip-archive", "dep:bigip-archive-input", "bigip-conf/vex-export"]
 bigip-archive = { workspace = true }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+getrandom = { version = "0.2", features = ["js"] }
 js-sys = "0.3"
 
 # The native CLI generator: `cargo run -p bigip-report --features cli
