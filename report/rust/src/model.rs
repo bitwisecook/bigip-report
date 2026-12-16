@@ -2284,7 +2284,7 @@ pub fn collect_model_with_architecture(
 ///
 /// `files` is keyed by source URI → the list of that device's extracted UCS
 /// members (each a JSON object `{path, size, sha256, isText, content?}`, from
-/// [`tcl_bigip_io::list_ucs_members`] / `read_ucs_member` at the wasm/CLI
+/// [`bigip_archive::list_ucs_members`] / `read_ucs_member` at the wasm/CLI
 /// entry). Both `cert_pems` and `files` are source-scoped so nothing bleeds
 /// between devices in a multi-UCS report. `manifest` is the optional Tcl
 /// architecture manifest. Empty maps / `None` reproduce [`collect_model`] exactly.

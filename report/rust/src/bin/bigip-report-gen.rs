@@ -7,7 +7,7 @@
 //! one or more BIG-IP configs or UCS archives into a single self-contained HTML
 //! report, using the in-process `f5-query` engine for every fact. Unlike the
 //! wasm/browser form, this runs entirely off the filesystem — and because it has
-//! the native UCS reader ([`tcl_bigip_io`]) it also recovers the certificate
+//! the native UCS reader ([`bigip_archive`]) it also recovers the certificate
 //! filestore (for the certs tab) and the forensic file inventory (for the
 //! Forensics tab) straight out of a `.ucs`, which the library/PyO3 path can't.
 //!
@@ -21,6 +21,10 @@ use std::process::ExitCode;
 use base64::Engine as _;
 use jiff::Timestamp;
 
+use bigip_archive::{
+    MemberScope, PassphraseOptions, is_pgp_bytes, is_ucs_bytes, list_ucs_members, read_ucs_member,
+    resolve_passphrase, ucs_archive_to_scf,
+};
 use bigip_report_gen_rust::{
     RenderOptions, Source, VexOptions, build_report_with_vex, collect_model_with_vex,
     decrypt_secrets,
@@ -28,10 +32,6 @@ use bigip_report_gen_rust::{
 use tcl_bigip::model::ModelObject;
 use tcl_bigip::parser::driver::parse_bigip_conf;
 use tcl_bigip::vex::{self, Coverage, Rules};
-use tcl_bigip_io::{
-    MemberScope, PassphraseOptions, is_pgp_bytes, is_ucs_bytes, list_ucs_members, read_ucs_member,
-    resolve_passphrase, ucs_archive_to_scf,
-};
 
 /// Cap on embedded content per forensic file (256 KiB) — mirrors the wasm
 /// generator's `MAX_FORENSIC_CONTENT`. Auth/config files are small; a runaway
@@ -256,7 +256,7 @@ fn extract_cert_pems(
     raw: &[u8],
     scf: &str,
     label: &str,
-    provider: &impl Fn() -> Result<String, tcl_bigip_io::UcsError>,
+    provider: &impl Fn() -> Result<String, bigip_archive::UcsError>,
 ) -> HashMap<String, String> {
     let config = parse_bigip_conf(scf, "Common");
     let mut map: HashMap<String, String> = HashMap::new();
@@ -287,7 +287,7 @@ fn extract_cert_pems(
 fn extract_forensic_files(
     raw: &[u8],
     label: &str,
-    provider: &impl Fn() -> Result<String, tcl_bigip_io::UcsError>,
+    provider: &impl Fn() -> Result<String, bigip_archive::UcsError>,
 ) -> Vec<serde_json::Value> {
     let Ok(entries) = list_ucs_members(raw, provider, label, MemberScope::Forensic) else {
         return Vec::new();

@@ -98,9 +98,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
+name = "bigip-archive"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "bigip-conf-tree",
+ "digest",
+ "flate2",
+ "md-5",
+ "ripemd",
+ "sha1",
+ "sha2",
+ "tar",
+ "tcl-core-types",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "bigip-conf-tree"
 version = "0.1.0"
 dependencies = [
+ "bigip-object",
  "serde",
  "serde_json",
  "tcl-core-types",
@@ -112,10 +130,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bigip-object"
+version = "0.1.0"
+
+[[package]]
 name = "bigip-report-gen-rust"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "bigip-archive",
  "ipnet",
  "jiff",
  "js-sys",
@@ -127,7 +150,6 @@ dependencies = [
  "serde_json",
  "sha-crypt",
  "tcl-bigip",
- "tcl-bigip-io",
  "tcl-bigip-query",
  "tcl-compiler",
  "tcl-diagram",
@@ -1478,23 +1500,6 @@ dependencies = [
  "tcl-syntax",
  "thiserror 2.0.21",
  "uuid",
-]
-
-[[package]]
-name = "tcl-bigip-io"
-version = "0.1.0"
-dependencies = [
- "aes",
- "digest",
- "flate2",
- "md-5",
- "ripemd",
- "sha1",
- "sha2",
- "tar",
- "tcl-bigip",
- "tcl-core-types",
- "thiserror 2.0.21",
 ]
 
 [[package]]

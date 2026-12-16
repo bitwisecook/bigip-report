@@ -4,7 +4,7 @@
 # PyO3 bindings for the BIG-IP query engine.
 #
 # This crate exposes `tcl-bigip-query` (the jq-flavoured `f5 query` DSL) and the
-# `tcl-bigip-io` UCS reader to Python as a native extension module
+# `bigip-archive` UCS reader to Python as a native extension module
 # (`f5report._engine`). It is the interface the pure-Python report generator in
 # `python/f5report/` imports — no subprocess, no shelling out to `f5-query`.
 #
@@ -51,7 +51,7 @@ crate-type = ["cdylib"]
 # full, version-specific C-API.
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
 tcl-bigip = { path = "../../.deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/tcl-bigip" }
-tcl-bigip-io = { path = "../../.deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/tcl-bigip-io" }
+bigip-archive = { path = "../../.deps/tcl-lsp/rust/.deps/bigip-conf-tree-rs/crates/bigip-archive" }
 tcl-bigip-query = { path = "../../.deps/tcl-lsp/rust/.deps/f5q-rs/rust/tcl-bigip-query" }
 # The Rust report generator — reused here only for its architecture/tier
 # detection (`build_architecture`), so the Python report exposes the same

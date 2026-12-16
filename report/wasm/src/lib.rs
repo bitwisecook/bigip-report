@@ -18,14 +18,14 @@
 
 use wasm_bindgen::prelude::*;
 
+use bigip_archive::{
+    PassphraseOptions, is_pgp_bytes, is_ucs_bytes, resolve_passphrase, ucs_archive_to_scf,
+};
 use bigip_report_gen_rust::{
     RenderOptions, Source, VexOptions, build_report_with_vex, count_encrypted_secrets,
     decrypt_secrets as report_decrypt_secrets,
 };
 use tcl_bigip::vex::{Coverage, Rules, bundled_rules};
-use tcl_bigip_io::{
-    PassphraseOptions, is_pgp_bytes, is_ucs_bytes, resolve_passphrase, ucs_archive_to_scf,
-};
 
 /// Turn one uploaded file into SCF text.
 ///
@@ -82,9 +82,9 @@ pub fn extract_cert_files(
 ) -> Result<String, JsError> {
     use std::collections::BTreeMap;
 
+    use bigip_archive::read_ucs_member;
     use tcl_bigip::model::ModelObject;
     use tcl_bigip::parser::driver::parse_bigip_conf;
-    use tcl_bigip_io::read_ucs_member;
 
     let is_ucs_ext = std::path::Path::new(name)
         .extension()
@@ -132,7 +132,7 @@ pub fn extract_cert_files(
 /// Enumerates the members an attacker tampers with on a compromised BIG-IP
 /// (login-persistence dotfiles + SSH keys, the local account databases,
 /// external-auth / PAM config, syslog-ng, cron — see
-/// [`tcl_bigip_io::MemberScope::Forensic`]) with per-file metadata (size,
+/// [`bigip_archive::MemberScope::Forensic`]) with per-file metadata (size,
 /// SHA-256, text/binary), and reads back the content of the small text files so
 /// the Forensics tab can run its heuristics and show them. Content over
 /// `MAX_FORENSIC_CONTENT` bytes, or binary, is metadata-only. A non-UCS input
@@ -141,7 +141,7 @@ pub fn extract_cert_files(
 /// into [`generate_report`]. Nothing leaves the page.
 #[wasm_bindgen]
 pub fn extract_files(name: &str, bytes: &[u8], passphrase: &str) -> Result<String, JsError> {
-    use tcl_bigip_io::{MemberScope, list_ucs_members, read_ucs_member};
+    use bigip_archive::{MemberScope, list_ucs_members, read_ucs_member};
 
     /// Cap on embedded content per file (256 KiB): forensic config/auth files
     /// are small, but a runaway log-config include shouldn't bloat the page.

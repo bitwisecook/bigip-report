@@ -88,7 +88,7 @@ pub struct RenderOptions {
     /// UCS file inventory for the Forensics tab, keyed **by source URI** → the
     /// list of that device's extracted members (each a JSON object
     /// `{path, size, sha256, isText, content?}`, from
-    /// [`tcl_bigip_io::list_ucs_members`] / `read_ucs_member`). Empty = no
+    /// [`bigip_archive::list_ucs_members`] / `read_ucs_member`). Empty = no
     /// archive behind the source (e.g. a bare `bigip.conf`).
     pub files: std::collections::HashMap<String, Vec<serde_json::Value>>,
     /// Optional *architecture manifest* — a small Tcl script (see

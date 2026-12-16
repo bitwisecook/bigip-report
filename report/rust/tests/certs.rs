@@ -555,9 +555,9 @@ const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../python/tests/data");
 /// CLI entry points do: flatten the UCS to SCF, then read each `sys file
 /// ssl-cert` cache-path member back out of the archive.
 fn chain_fixture() -> (Source, std::collections::HashMap<String, String>) {
+    use bigip_archive::{read_ucs_member, ucs_to_scf};
     use tcl_bigip::model::ModelObject;
     use tcl_bigip::parser::driver::parse_bigip_conf;
-    use tcl_bigip_io::{read_ucs_member, ucs_to_scf};
 
     let path = format!("{DATA}/certs-chain.ucs");
     let raw = std::fs::read(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));

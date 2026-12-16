@@ -24,7 +24,7 @@ use pyo3::exceptions::{PyException, PyIOError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyString, PyTuple};
 
-use tcl_bigip_io::{
+use bigip_archive::{
     PassphraseOptions, is_pgp_bytes, is_ucs_bytes, read_ucs_member, resolve_passphrase,
     ucs_archive_to_scf,
 };

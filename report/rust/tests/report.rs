@@ -28,9 +28,9 @@
 //! each drives a different render and a failure in one says nothing about the
 //! others.
 
+use bigip_archive::ucs_to_scf;
 use bigip_report_gen_rust::{RenderOptions, Source, build_report, collect_model};
 use serde_json::Value as J;
-use tcl_bigip_io::ucs_to_scf;
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../python/tests/data");
 

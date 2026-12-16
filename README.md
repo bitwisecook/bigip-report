@@ -13,8 +13,7 @@ cargo run --locked -p bigip-report-gen-rust --features cli -- input.ucs -o repor
 `make setup` fetches the pinned [tcl-lsp](https://github.com/bitwisecook/tcl-lsp)
 checkout and the library revisions it selects. The native, Python and browser
 builds use Tcl analysis from tcl-lsp, the query engine from
-[f5q-rs](https://github.com/bitwisecook/f5q-rs), and configuration and archive
-handling from [bigip-conf-rs](https://github.com/bitwisecook/bigip-conf-rs).
+[f5q-rs](https://github.com/bitwisecook/f5q-rs), configuration analysis from [bigip-conf-rs](https://github.com/bitwisecook/bigip-conf-rs), and archive reading from [bigip-conf-tree-rs](https://github.com/bitwisecook/bigip-conf-tree-rs).
 
 Use `make browser` to build the standalone browser generator. Its output is
 `report/wasm/dist/index.html`. Use `make wheel` to produce the Python package

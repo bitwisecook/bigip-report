@@ -7,8 +7,8 @@
 //! findings against the archive under review.
 //!
 //! Input is the per-device file inventory the entry points (wasm / CLI) pull
-//! out of the archive with [`tcl_bigip_io::list_ucs_members`] +
-//! [`tcl_bigip_io::read_ucs_member`] — each a JSON object
+//! out of the archive with [`bigip_archive::list_ucs_members`] +
+//! [`bigip_archive::read_ucs_member`] — each a JSON object
 //! `{path, size, sha256, isText, content?}`. `content` is present for the small
 //! forensic-allowlisted text files (dotfiles, `passwd`, `authorized_keys`,
 //! syslog config); it stays local to the page (nothing is uploaded) and the UI

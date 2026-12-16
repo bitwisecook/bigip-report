@@ -4,7 +4,7 @@
 # WebAssembly build of the BIG-IP *report generator*.
 #
 # Compiles `bigip-report-gen-rust` (the Rust port of the f5report generator) plus the
-# `tcl-bigip-io` UCS layer to wasm32, so the whole pipeline — decrypt/extract a
+# `bigip-archive` UCS layer to wasm32, so the whole pipeline — decrypt/extract a
 # UCS (plain or OpenPGP-encrypted), run the `f5-query` engine, shape the model
 # and render the standalone HTML report — runs entirely in the browser. Nothing
 # is uploaded; no network is used once the wasm has loaded.
@@ -43,7 +43,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 bigip-report-gen-rust = { path = "../rust" }
-tcl-bigip-io = { path = "../../.deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/tcl-bigip-io" }
+bigip-archive = { path = "../../.deps/tcl-lsp/rust/.deps/bigip-conf-tree-rs/crates/bigip-archive" }
 # Parse the SCF for `sys file ssl-cert` cache-paths so the matching PEM can be
 # pulled out of the UCS filestore for the certs tab.
 tcl-bigip = { path = "../../.deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/tcl-bigip" }

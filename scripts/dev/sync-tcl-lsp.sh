@@ -5,22 +5,21 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-revision=$(<"$root/tcl-lsp.rev")
-if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
-    echo "Expected a full tcl-lsp commit ID in tcl-lsp.rev" >&2
+tag=$(<"$root/tcl-lsp.rev")
+if [[ ! "$tag" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
+    echo "Expected a tcl-lsp tag in tcl-lsp.rev" >&2
     exit 1
 fi
 
+ref="refs/tags/$tag"
 destination="$root/.deps/tcl-lsp"
 upstream=https://github.com/bitwisecook/tcl-lsp.git
 if [[ ! -e "$destination" ]]; then
     mkdir -p "$root/.deps"
     scratch=$(mktemp -d "$root/.deps/tcl-lsp.XXXXXX")
     trap 'rm -rf "$scratch"' EXIT
-    git init --quiet --object-format=sha1 "$scratch"
-    git -C "$scratch" remote add origin "$upstream"
-    git -C "$scratch" fetch --quiet --depth=1 origin "$revision"
-    git -C "$scratch" checkout --quiet --detach "$revision"
+    git clone --quiet --depth 1 --branch "$tag" --no-checkout "$upstream" "$scratch"
+    git -C "$scratch" checkout --quiet --detach "$ref^{commit}"
     mv "$scratch" "$destination"
 else
     if [[ "$(git -C "$destination" config --local --get remote.origin.url)" != "$upstream" ]]; then
@@ -32,10 +31,11 @@ else
         echo "Preserve your changes in $destination before updating the pin" >&2
         exit 1
     fi
+    if ! git -C "$destination" rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
+        git -C "$destination" fetch --quiet --depth 1 origin "$ref:$ref"
+    fi
+    revision=$(git -C "$destination" rev-parse --verify "$ref^{commit}")
     if [[ "$(git -C "$destination" rev-parse HEAD)" != "$revision" ]]; then
-        if ! git -C "$destination" cat-file -e "$revision^{commit}" 2>/dev/null; then
-            git -C "$destination" fetch --quiet --depth=1 origin "$revision"
-        fi
         git -C "$destination" checkout --quiet --detach "$revision"
     fi
 fi

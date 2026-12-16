@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["report/rust"]
-exclude = ["report/python", "report/wasm", "report/query-wasm", ".deps/tcl-lsp", ".deps/tcl-lsp/rust/*", ".deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/*"]
+exclude = ["report/python", "report/wasm", "report/query-wasm", ".deps/tcl-lsp", ".deps/tcl-lsp/rust/*", ".deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/*", ".deps/tcl-lsp/rust/.deps/bigip-conf-tree-rs/crates/*"]
 
 [workspace.package]
 publish = false
@@ -24,7 +24,7 @@ repository = "https://github.com/bitwisecook/bigip-report"
 authors = ["tcl-lsp contributors", "bigip-report contributors"]
 
 [workspace.dependencies]
-tcl-bigip-io = { path = ".deps/tcl-lsp/rust/.deps/bigip-conf-rs/rust/tcl-bigip-io" }
+bigip-archive = { path = ".deps/tcl-lsp/rust/.deps/bigip-conf-tree-rs/crates/bigip-archive" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

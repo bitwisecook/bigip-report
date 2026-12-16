@@ -68,18 +68,18 @@ minijinja = { version = "3", default-features = false, features = ["builtins", "
 # inventory the same way the wasm generator does. Native-only — gated behind the
 # `cli` feature so the wasm/library builds (which never touch the filesystem)
 # don't pull it in.
-tcl-bigip-io = { workspace = true, optional = true }
+bigip-archive = { workspace = true, optional = true }
 
 [features]
 # The native command-line generator (`bigip-report-gen`). Off by default so the
 # default `cargo build` (and the wasm / PyO3 consumers, which render in-process
 # and are time-free) stay lean; the CLI alone reads the system clock.
-cli = ["dep:tcl-bigip-io", "tcl-bigip/vex-export"]
+cli = ["dep:bigip-archive", "tcl-bigip/vex-export"]
 
 [dev-dependencies]
 # Load the shared UCS fixtures the Python f5report tests use, so the port is
 # validated against the same inputs.
-tcl-bigip-io = { workspace = true }
+bigip-archive = { workspace = true }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 js-sys = "0.3"

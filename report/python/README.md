@@ -35,7 +35,7 @@ parser in Python.
 ┌───────────────┐   PyO3    ┌────────────────────┐ MiniJinja ┌─────────────┐
 │  f5report     │ ───────►  │  _engine (Rust)    │           │ report.html │
 │ (Python 3.10+)│           │  tcl-bigip-query   │           │ (1 file)    │
-│  report.py    │ ◄───────  │  tcl-bigip-io (UCS)│  ───────► │ dark/light  │
+│  report.py    │ ◄───────  │  bigip-archive (UCS)│  ───────► │ dark/light  │
 └───────────────┘  native   └────────────────────┘           └─────────────┘
      objects
 ```
