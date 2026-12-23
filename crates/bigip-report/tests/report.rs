@@ -945,7 +945,11 @@ fn relative_custom_profile_names_ordered_by_traffic() {
         .iter()
         .map(|p| p.as_str().unwrap())
         .collect();
-    assert_eq!(profs, vec!["my_tcp", "my_http"], "got {profs:?}");
+    assert_eq!(
+        profs,
+        vec!["/Common/my_tcp", "/Common/my_http"],
+        "got {profs:?}"
+    );
 }
 
 #[test]
@@ -1002,5 +1006,6 @@ fn bigip_21_1_ai_defaults_and_mcp_persistence_reach_the_report() {
         .find(|p| p["name"] == "mcp_ai")
         .unwrap();
     assert_eq!(persistence["fields"]["type"], "mcp");
-    assert_eq!(persistence["fields"]["mcp-encryption-passphrase"], "none");
+    // `none` is an empty value in F5Q.
+    assert_eq!(persistence["fields"]["mcp-encryption-passphrase"], "");
 }

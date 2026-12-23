@@ -78,8 +78,11 @@ fn gtm_objects_are_projected() {
     let wideips = gtm["gtmWideips"].as_array().unwrap();
     assert_eq!(wideips.len(), 1);
     assert_eq!(wideips[0]["name"], "app.example.com");
-    // Wide-IP pool references use the leaf name, as written in the config.
-    assert_eq!(wideips[0]["pools"].as_array().unwrap()[0], "app_pool");
+    // The config has the leaf name. F5Q gives the full name.
+    assert_eq!(
+        wideips[0]["pools"].as_array().unwrap()[0],
+        "/Common/app_pool"
+    );
     assert_eq!(
         wideips[0]["aliases"].as_array().unwrap()[0],
         "www.example.com"
@@ -90,7 +93,7 @@ fn gtm_objects_are_projected() {
     assert_eq!(pools[0]["lbMode"], "global-availability");
     assert_eq!(
         pools[0]["members"].as_array().unwrap()[0]["name"],
-        "ltm-edge:app_vs"
+        "/Common/ltm-edge:app_vs"
     );
 
     let servers = gtm["gtmServers"].as_array().unwrap();
