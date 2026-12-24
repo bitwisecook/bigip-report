@@ -20,7 +20,9 @@ use tcl_registry::events::EventRegistry;
 use tcl_registry::profile_defaults::{BigipVersion, profile_field_defaults};
 
 use crate::jutil::{barr, bbool, bstr, sarr, truthy};
-use crate::query::{Source, query};
+use f5q_query::QueryOptions;
+
+use crate::query::{Estate, LiveDevice, Source, query};
 
 /// Whether `uri` names an iApp presentation source. The LSP recognises the
 /// same conventional names; reports use the URI because a UCS/SCF source has
@@ -605,10 +607,10 @@ fn clean_arr(m: &Map<String, J>, key: &str) -> Vec<J> {
 
 /// Map every object's full-path to the full-paths that reference it (the
 /// engine's `referenced_by` graph builtin, surfaced verbatim).
-fn refmap(sources: &[Source], container: &str) -> HashMap<String, Vec<J>> {
+fn refmap(sources: &[Source], opts: &QueryOptions, container: &str) -> HashMap<String, Vec<J>> {
     let expr = format!("{container}[] | {{p: .\"full-path\", by: referenced_by(.)}}");
     let mut out: HashMap<String, Vec<J>> = HashMap::new();
-    let rows = match query(&expr, sources) {
+    let rows = match query(&expr, sources, opts) {
         Ok(r) => r,
         Err(_) => return out,
     };
@@ -1735,16 +1737,18 @@ fn collect_device(
     uri: &str,
     source: &str,
     all_sources: &[Source],
+    estate: &Estate,
     cert_pems: &HashMap<String, String>,
     files: &[J],
     analysis_time: i64,
 ) -> J {
     let sources: Vec<Source> = vec![(uri.to_string(), source.to_string())];
+    let opts = estate.options(&sources);
 
     // One reference-graph walk per referable container, up front.
     let refmaps: HashMap<&str, HashMap<String, Vec<J>>> = REFERABLE
         .iter()
-        .map(|name| (*name, refmap(&sources, container_path(name))))
+        .map(|name| (*name, refmap(&sources, &opts, container_path(name))))
         .collect();
 
     let empty_refmap: HashMap<String, Vec<J>> = HashMap::new();
@@ -1757,7 +1761,9 @@ fn collect_device(
 
     let mut device = Map::new();
     device.insert("uri".into(), J::String(uri.into()));
-    device.insert("name".into(), J::String(device_name(uri, source)));
+    let name = estate.names.get(uri).cloned();
+    let name = name.unwrap_or_else(|| device_name(uri, source));
+    device.insert("name".into(), J::String(name));
     device.insert("tmshVersion".into(), J::String(tmsh));
     device.insert(
         "releaseLifecycle".into(),
@@ -1772,7 +1778,7 @@ fn collect_device(
     device.insert("gtmRules".into(), collect_gtm_rules(source));
 
     for (key, container) in CONTAINERS {
-        let rows = fields_of(query(&format!("{container}[]"), &sources).unwrap_or_default());
+        let rows = fields_of(query(&format!("{container}[]"), &sources, &opts).unwrap_or_default());
         let used = refmaps.get(key).unwrap_or(&empty_refmap);
         let shaped: Vec<J> = match *key {
             "virtuals" => rows.iter().map(shape_virtual).collect(),
@@ -1809,7 +1815,7 @@ fn collect_device(
     // linker (a GTM server's virtual-server destinations point at LTM virtuals).
     let gtm_used: HashMap<String, Vec<J>> = HashMap::new();
     for (key, container) in GTM_CONTAINERS {
-        let rows = fields_of(query(&format!("{container}[]"), &sources).unwrap_or_default());
+        let rows = fields_of(query(&format!("{container}[]"), &sources, &opts).unwrap_or_default());
         let shaped: Vec<J> = match *key {
             "gtmWideips" => rows
                 .iter()
@@ -1829,7 +1835,7 @@ fn collect_device(
 
     // AFM firewall + NAT inventory (the security posture view).
     for (key, container) in SECURITY_CONTAINERS {
-        let rows = fields_of(query(&format!("{container}[]"), &sources).unwrap_or_default());
+        let rows = fields_of(query(&format!("{container}[]"), &sources, &opts).unwrap_or_default());
         let shaped: Vec<J> = match *key {
             "firewallPolicies" => rows.iter().map(shape_fw_policy).collect(),
             "firewallRuleLists" => rows.iter().map(shape_fw_rule_list).collect(),
@@ -1853,12 +1859,18 @@ fn collect_device(
     // `low_profile_base.conf`) so they can be hidden by default and kept out of
     // orphan analysis, counts and diagrams.
     let defaults = default_object_paths(source);
+    let supplied = estate.live.get(uri).map(LiveDevice::supplied);
+    let supplied = supplied.unwrap_or_default();
     for key in DISPLAY_KEYS {
+        let container = container_path(key).replace(['.', '"'], " ");
+        let container = container.split_whitespace().collect::<Vec<_>>().join(" ");
         if let Some(J::Array(objs)) = device.get_mut(*key) {
             for o in objs.iter_mut() {
                 if let Some(om) = o.as_object_mut() {
                     let fp = bstr(om, "fullPath");
-                    let is_def = defaults.contains(fp) || leaf(fp).starts_with("_sys_");
+                    let is_def = defaults.contains(fp)
+                        || leaf(fp).starts_with("_sys_")
+                        || supplied.contains(&(container.as_str(), fp));
                     om.insert("isDefault".into(), J::Bool(is_def));
                 }
             }
@@ -2226,7 +2238,16 @@ fn collect_device(
     counts.insert("files".into(), J::from(file_total));
     device.insert("counts".into(), J::Object(counts));
 
-    let ins = insights(&device);
+    let mut ins = insights(&device);
+    if let Some(live) = estate.live.get(uri) {
+        device.insert("live".into(), J::Bool(true));
+        device.insert("unread".into(), serde_json::json!(live.unread));
+        if !live.unread.is_empty() {
+            let kinds = live.unread.join(", ");
+            let text = format!("Not read from the device, so this page can be incomplete: {kinds}");
+            ins.insert(0, insight("danger", text));
+        }
+    }
     device.insert("insights".into(), J::Array(ins));
     J::Object(device)
 }
@@ -2336,6 +2357,29 @@ pub fn collect_model_with_vex(
     manifest: Option<&str>,
     vex_options: VexOptions<'_>,
 ) -> J {
+    collect_estate_model(
+        sources,
+        &Estate::default(),
+        title,
+        cert_pems,
+        files,
+        manifest,
+        vex_options,
+    )
+}
+
+/// [`collect_model_with_vex`] for sources that can be devices of an estate.
+#[must_use]
+#[allow(clippy::implicit_hasher)] // the caller (wasm/CLI) always uses std HashMap
+pub fn collect_estate_model(
+    sources: &[Source],
+    estate: &Estate,
+    title: &str,
+    cert_pems: &HashMap<String, HashMap<String, String>>,
+    files: &HashMap<String, Vec<J>>,
+    manifest: Option<&str>,
+    vex_options: VexOptions<'_>,
+) -> J {
     let analysis_time = crate::clock::now_epoch_seconds();
     let empty_pems = HashMap::new();
     let empty_files: Vec<J> = Vec::new();
@@ -2346,6 +2390,7 @@ pub fn collect_model_with_vex(
                 uri,
                 src,
                 sources,
+                estate,
                 cert_pems.get(uri).unwrap_or(&empty_pems),
                 files.get(uri).map_or(&empty_files, |v| v.as_slice()),
                 analysis_time,
@@ -2385,6 +2430,11 @@ pub fn collect_model_with_vex(
     // generator's collect_model). Drives the `{{ backend }}` template variable.
     model.insert("backend".into(), J::String("rust".into()));
     model.insert("devices".into(), J::Array(devices));
+    if !estate.faults.is_empty() {
+        let faults = estate.faults.iter();
+        let faults = faults.map(|(name, why)| serde_json::json!({ "name": name, "reason": why }));
+        model.insert("unreadDevices".into(), faults.collect());
+    }
     model.insert("totals".into(), J::Object(totals));
     model.insert("container_order".into(), J::Array(container_order));
     model.insert("architecture".into(), architecture);

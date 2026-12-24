@@ -29,9 +29,12 @@ use bigip_conf::model::ModelObject;
 use bigip_conf::parser::driver::parse_bigip_conf;
 use bigip_conf::vex::{self, Coverage, Rules};
 use bigip_report::{
-    RenderOptions, Source, VexOptions, build_report_with_vex, collect_model_with_vex,
-    decrypt_secrets,
+    Estate, LiveDevice, RenderOptions, Source, VexOptions, build_estate_report,
+    collect_estate_model, decrypt_secrets,
 };
+use f5q_query::objects::Supplied;
+use f5q_source::live::Live;
+use f5q_source::{Options, is_remote};
 
 /// Cap on embedded content per forensic file (256 KiB) — mirrors the wasm
 /// generator's `MAX_FORENSIC_CONTENT`. Auth/config files are small; a runaway
@@ -45,7 +48,11 @@ Generate an interactive, single-file HTML report from F5 BIG-IP configs or UCS
 archives, powered by the in-process f5-query engine.
 
 positional arguments:
-  PATH                   bigip.conf / SCF files or .ucs archives (plain or encrypted)
+  PATH                   bigip.conf / SCF files or .ucs archives (plain or encrypted),
+                         a device to read: bigip://[USER@]HOST (iControl REST and
+                         tmsh), rest://… or tmsh://…, or estate:FILE for each device
+                         of an estate. The password comes from $F5_PASSWORD, from
+                         ~/.config/f5/hosts.toml or from a prompt.
 
 options:
   -o, --output PATH      output HTML path (default: bigip-report.html; '-' for stdout)
@@ -60,6 +67,8 @@ options:
       --copyright-file FILE  read the footer copyright notice from FILE
       --front-matter FILE    Markdown shown in a 'Front matter' tab (rendered at build time)
       --logo FILE        image (PNG/JPEG/SVG/GIF/WebP) inlined as the header logo
+      --insecure         do not verify the TLS certificate of a device
+      --no-prompt        do not ask for credentials
       --json             emit the report model as JSON instead of HTML
       --vex              emit CycloneDX 1.6 VEX (default: bigip-vex.cdx.json)
       --vex-rules FILE   assess the advisory rules in this JSON file
@@ -70,6 +79,7 @@ options:
 
 /// Parsed command line. Mirrors the Python `argparse` surface field-for-field.
 #[derive(Default)]
+#[allow(clippy::struct_excessive_bools)] // One for each switch.
 struct Args {
     inputs: Vec<String>,
     output: Option<String>,
@@ -86,6 +96,8 @@ struct Args {
     format: OutputFormat,
     vex_rules: Option<String>,
     vex_complete: bool,
+    insecure: bool,
+    no_prompt: bool,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -149,6 +161,8 @@ fn parse_args() -> Result<Args, ExitCode> {
             }
             "--vex-rules" => a.vex_rules = Some(need(&mut it, &arg)?),
             "--vex-complete" => a.vex_complete = true,
+            "--insecure" => a.insecure = true,
+            "--no-prompt" => a.no_prompt = true,
             "--" => a.inputs.extend(it.by_ref()),
             s if s.starts_with('-') && s != "-" => {
                 eprintln!("bigip-report-gen: unknown option: {s}\n\n{USAGE}");
@@ -249,6 +263,74 @@ fn load_one(
     })
 }
 
+/// Loads each input, and each device of an estate. A device of an estate that
+/// cannot be read is a fault, and the others stay.
+fn load_inputs(args: &Args) -> Result<(Vec<Loaded>, Estate), String> {
+    let report_assets = args.format != OutputFormat::Vex;
+    let passphrase = args.passphrase.as_deref();
+    let file = |path: &str| load_one(path, passphrase, args.include_extras, report_assets);
+    let options = Options {
+        insecure: args.insecure,
+        no_prompt: args.no_prompt,
+        passphrase: PassphraseOptions {
+            explicit: args.passphrase.clone(),
+            allow_prompt: false,
+            ..PassphraseOptions::default()
+        },
+    };
+    let mut loaded = Vec::new();
+    let mut estate = Estate::default();
+    for input in &args.inputs {
+        if !is_remote(input) {
+            loaded.push(file(input)?);
+            continue;
+        }
+        let mut opened = f5q_source::open(input, false, &options)?;
+        f5q_source::load_devices(&mut opened);
+        for named in opened {
+            let uri = named.uri;
+            let read = match named.source {
+                f5q_source::Source::File(archive) => file(&archive.path).map(|one| (one, None)),
+                f5q_source::Source::Device(device) => {
+                    let (one, live) = read_device(&device);
+                    Ok((one, Some(live)))
+                }
+                f5q_source::Source::Fault(why) => Err(why),
+            };
+            match (read, named.name) {
+                (Ok((mut one, live)), name) => {
+                    one.source.0.clone_from(&uri);
+                    loaded.push(one);
+                    estate.live.extend(live.map(|live| (uri.clone(), live)));
+                    estate.names.extend(name.map(|name| (uri, name)));
+                }
+                (Err(why), Some(name)) => {
+                    eprintln!("bigip-report-gen: warning: {name} is not in the report: {why}");
+                    estate.faults.push((name, why));
+                }
+                (Err(why), None) => return Err(why),
+            }
+        }
+    }
+    if loaded.is_empty() {
+        return Err("no device of the estate could be read".to_owned());
+    }
+    Ok((loaded, estate))
+}
+
+fn read_device(device: &Live) -> (Loaded, LiveDevice) {
+    let loaded = Loaded {
+        source: (String::new(), device.text()),
+        cert_pems: HashMap::new(),
+        files: Vec::new(),
+    };
+    let live = LiveDevice {
+        views: Supplied::Device(device.views()),
+        unread: device.unread().to_vec(),
+    };
+    (loaded, live)
+}
+
 /// Recover certificate PEMs from a UCS filestore, keyed by `cache-path`. Mirrors
 /// the wasm `extract_cert_files`; failures for an individual member are skipped
 /// so a partial filestore still yields what it can.
@@ -344,19 +426,8 @@ fn run() -> Result<(), (u8, String)> {
     };
 
     // Load each input separately so module and option evidence stays device-local.
-    let mut loaded = args
-        .inputs
-        .iter()
-        .map(|path| {
-            load_one(
-                path,
-                args.passphrase.as_deref(),
-                args.include_extras,
-                args.format != OutputFormat::Vex,
-            )
-            .map_err(|e| (2, format!("failed to load inputs: {e}")))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let (mut loaded, estate) =
+        load_inputs(&args).map_err(|e| (2, format!("failed to load inputs: {e}")))?;
 
     let master_key = match (&args.f5mku, &args.f5mku_file) {
         (_, Some(f)) => Some(read_text_arg(f, "--f5mku-file").map_err(|e| (2, e))?),
@@ -393,12 +464,13 @@ fn run() -> Result<(), (u8, String)> {
         );
     }
 
-    run_report(args, &loaded, vex_options)
+    run_report(args, &loaded, &estate, vex_options)
 }
 
 fn run_report(
     args: Args,
     loaded: &[Loaded],
+    estate: &Estate,
     vex_options: VexOptions<'_>,
 ) -> Result<(), (u8, String)> {
     let title = args
@@ -436,7 +508,15 @@ fn run_report(
 
     let emit_model = args.format == OutputFormat::Model;
     let out = if emit_model {
-        let model = collect_model_with_vex(&sources, &title, &cert_pems, &files, None, vex_options);
+        let model = collect_estate_model(
+            &sources,
+            estate,
+            &title,
+            &cert_pems,
+            &files,
+            None,
+            vex_options,
+        );
         serde_json::to_string_pretty(&model).map_err(|e| (2, e.to_string()))?
     } else {
         let opts = RenderOptions {
@@ -453,7 +533,7 @@ fn run_report(
             front_matter,
             logo,
         };
-        build_report_with_vex(&sources, &opts, vex_options).map_err(|e| (2, e.to_string()))?
+        build_estate_report(&sources, estate, &opts, vex_options).map_err(|e| (2, e.to_string()))?
     };
 
     let output = args.output.as_deref().unwrap_or("bigip-report.html");

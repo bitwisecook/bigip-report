@@ -16,12 +16,71 @@
 //! * `Container` → `"container(<kind>)"`;
 //! * `Drop`/`Null` → `null`.
 
+use std::collections::{HashMap, HashSet};
+
+use f5q_query::objects::Supplied;
+use f5q_query::projection::projected;
+use f5q_query::supplied::is_supplied;
 use f5q_query::value::Value;
 use f5q_query::{QueryOptions, run_query};
 use serde_json::{Map, Value as J};
 
 /// A loaded config source: `(uri, scf_text)`.
 pub type Source = (String, String);
+
+/// What a report knows of its sources beside their text.
+#[derive(Clone, Debug, Default)]
+pub struct Estate {
+    /// The name of a source in its estate, by the URI of the source.
+    pub names: HashMap<String, String>,
+    /// The sources that were read from a device. Their text is for display, and
+    /// the queries read the views.
+    pub live: HashMap<String, LiveDevice>,
+    /// The name of each device that could not be read, and why.
+    pub faults: Vec<(String, String)>,
+}
+
+/// A device as it was at the time of the report.
+#[derive(Clone, Debug)]
+pub struct LiveDevice {
+    pub views: Supplied,
+    /// The kinds that the device has, or can have, and that were not read.
+    pub unread: Vec<String>,
+}
+
+impl LiveDevice {
+    /// The projected kind and the name of each object that BIG-IP supplies.
+    pub(crate) fn supplied(&self) -> HashSet<(&'static str, &str)> {
+        let Supplied::Device(views) = &self.views else {
+            return HashSet::new();
+        };
+        let mut supplied = HashSet::new();
+        for view in views {
+            let objects = view.objects().filter(|object| object.parent().is_none());
+            supplied.extend(
+                objects
+                    .filter(|object| is_supplied(*object))
+                    .filter_map(|object| {
+                        Some((projected(object.kind().as_str())?, object.name()?))
+                    }),
+            );
+        }
+        supplied
+    }
+}
+
+impl Estate {
+    pub(crate) fn options(&self, sources: &[Source]) -> QueryOptions {
+        let live = sources.iter().filter_map(|(uri, _)| {
+            let device = self.live.get(uri)?;
+            Some((uri.clone(), device.views.clone()))
+        });
+        QueryOptions {
+            supplied: live.collect(),
+            ..QueryOptions::default()
+        }
+    }
+}
 
 /// Error carrying the engine's message (parse / evaluation / load failure).
 #[derive(Debug, Clone)]
@@ -75,9 +134,12 @@ pub(crate) fn value_to_json(value: &Value) -> J {
 ///
 /// Mirrors `f5report._engine::query` (default, non-`per_file` path). A mutating
 /// expression is rejected — a report never rewrites its input.
-pub(crate) fn query(expr: &str, sources: &[Source]) -> Result<Vec<J>, ReportError> {
-    let opts = QueryOptions::default();
-    let result = run_query(expr, sources, &opts).map_err(|e| ReportError(e.to_string()))?;
+pub(crate) fn query(
+    expr: &str,
+    sources: &[Source],
+    opts: &QueryOptions,
+) -> Result<Vec<J>, ReportError> {
+    let result = run_query(expr, sources, opts).map_err(|e| ReportError(e.to_string()))?;
     if result.has_mutation {
         return Err(ReportError(
             "mutating queries are not supported by the report engine (read-only)".into(),

@@ -19,7 +19,7 @@ use base64::Engine as _;
 use minijinja::{AutoEscape, Environment, value::Serde};
 use serde_json::{Map, Value as J, json};
 
-use crate::query::{ReportError, Source};
+use crate::query::{Estate, ReportError, Source};
 
 // The single shared report template both generators render (`report.html.j2`).
 const REPORT_TEMPLATE: &str = include_str!("../../../templates/report.html.j2");
@@ -264,8 +264,19 @@ pub fn build_report_with_vex(
     opts: &RenderOptions,
     vex_options: crate::VexOptions<'_>,
 ) -> Result<String, ReportError> {
-    let model = crate::collect_model_with_vex(
+    build_estate_report(sources, &Estate::default(), opts, vex_options)
+}
+
+/// [`build_report_with_vex`] for sources that can be devices of an estate.
+pub fn build_estate_report(
+    sources: &[Source],
+    estate: &Estate,
+    opts: &RenderOptions,
+    vex_options: crate::VexOptions<'_>,
+) -> Result<String, ReportError> {
+    let model = crate::collect_estate_model(
         sources,
+        estate,
         &opts.title,
         &opts.cert_pems,
         &opts.files,

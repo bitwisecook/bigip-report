@@ -67,14 +67,18 @@ minijinja = { version = "3", default-features = false, features = ["builtins", "
 # don't pull it in.
 bigip-archive = { workspace = true, optional = true }
 bigip-archive-input = { workspace = true, optional = true }
+# The live devices and estates, for the native CLI.
+f5q-source = { path = "../../.deps/f5q-rs/crates/f5q-source", optional = true }
 
 [features]
 # The native command-line generator (`bigip-report-gen`). Off by default so the
 # default `cargo build` (and the wasm / PyO3 consumers, which render in-process
 # and are time-free) stay lean; the CLI alone reads the system clock.
-cli = ["dep:bigip-archive", "dep:bigip-archive-input", "bigip-conf/vex-export"]
+cli = ["dep:f5q-source", "dep:bigip-archive", "dep:bigip-archive-input", "bigip-conf/vex-export"]
 
 [dev-dependencies]
+# Loopback devices for the test of a live estate.
+f5q-fixture = { path = "../../.deps/f5q-rs/crates/f5q-fixture" }
 # Load the shared UCS fixtures the Python f5report tests use, so the port is
 # validated against the same inputs.
 bigip-archive = { workspace = true }
@@ -87,6 +91,10 @@ js-sys = "0.3"
 # pulls the UCS reader + a real clock); a plain `cargo build` skips it.
 [[bin]]
 name = "bigip-report-gen"
+required-features = ["cli"]
+
+[[test]]
+name = "estate"
 required-features = ["cli"]
 
 [lints]

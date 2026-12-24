@@ -19,7 +19,7 @@ curl -fsSL https://github.com/bitwisecook/bigip-report/releases/latest/download/
 
 The input can be a UCS, a QKView, an SCF or a `bigip.conf`. It can also be a
 device, or an estate file that names many devices. The report only reads from a
-device, and it never holds a password.
+device, and it never contains the password that you give for the device.
 
 ```sh
 # Make a report from a UCS backup. The command changes nothing else.

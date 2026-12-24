@@ -157,6 +157,10 @@
 </section>
 {% endif %}
 
+{% for u in unreadDevices or [] %}
+<div class="insight danger"><span class="dot"></span>{{ u.name }} is not in this report, because it could not be read: {{ u.reason }}</div>
+{% endfor %}
+
 {% if devices|length > 1 %}
 <nav class="device-switch" role="tablist" aria-label="Devices">
   {% for d in devices %}
@@ -1129,7 +1133,7 @@
   {% if has_console %}
   {#: ---------------- Query Console (WASM) ---------------- :#}
   <div class="panel" data-panel="console">
-    <p class="lm-field-note">Run the real <code>f5-query</code> DSL against this device, live in your browser — the query engine is compiled to WebAssembly and embedded in this page along with the config. Nothing leaves the page. Press <kbd>Ctrl/⌘</kbd>+<kbd>Enter</kbd> to run.</p>
+    <p class="lm-field-note">Run the real <code>f5-query</code> DSL against this device, live in your browser — the query engine is compiled to WebAssembly and embedded in this page along with the config. Nothing leaves the page. Press <kbd>Ctrl/⌘</kbd>+<kbd>Enter</kbd> to run.{% if d.live %} This device was read for the report{% if generated_at %} at {{ generated_at }}{% endif %}. The console queries the text that the report made from it, and never logs in to the device.{% endif %}</p>
     <div class="qc">
       <div class="qc-bar">
         <select class="qc-examples"></select>
