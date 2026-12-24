@@ -540,7 +540,9 @@ def _build_apps(device: dict[str, Any]) -> list[dict[str, Any]]:
     return apps
 
 
-def _collect_device(uri: str, source: str, sources: Sources) -> dict[str, Any]:
+def _collect_device(
+    uri: str, source: str, sources: Sources, secrets: list[dict[str, Any]]
+) -> dict[str, Any]:
     source_only: Sources = [(uri, source)]
 
     # One reference-graph walk per referable container, up front.
@@ -686,14 +688,11 @@ def _collect_device(uri: str, source: str, sources: Sources) -> dict[str, Any]:
     # The raw SCF/config text, embedded so the in-browser wasm query console can
     # run live queries against this exact device.
     device["configText"] = source
+    device["secrets"] = secrets
 
     # SSL certificate inventory & expiry (read from the parsed `sys file
     # ssl-cert` stanzas, cross-referenced against the SSL profiles / virtuals).
     device["certificates"] = _certs.collect_certs(source_only, device)
-
-    # Secret inventory (Secrets tab). Values are clear text only when the config
-    # was decrypted with the f5mku master key upstream in collect_model.
-    device["secrets"] = json.loads(_engine.list_secrets(source))
 
     # Model-level BIG-IP and iApp diagnostics. The Rust validator is the
     # single source of truth; the complete source set supplies cross-file iApp
@@ -776,6 +775,7 @@ def collect_model(
     logo: str = "",
     vex_rules: str = "",
     vex_complete: bool = False,
+    show_secrets: bool = False,
 ) -> dict[str, Any]:
     """Build the full report model from loaded ``(uri, text)`` sources.
 
@@ -787,6 +787,9 @@ def collect_model(
     every ``$M$…`` secret in each config (SSL key passphrases, monitor / RADIUS /
     SNMP secrets, …) is decrypted before the model is built.
 
+    The model holds the value of a secret only with ``show_secrets``. Without it,
+    each value is ``<REDACTED>``, also with a ``master_key``.
+
     ``manifest`` is the optional architecture/topology DSL (roles, tiers,
     explicit links, zones, …) from the builder page; when given it overrides the
     engine's auto-detection, matching the WASM backend.
@@ -795,8 +798,16 @@ def collect_model(
         sources = [
             (uri, _engine.decrypt_secrets(src, master_key)) for uri, src in sources
         ]
+    secrets = [json.loads(_engine.list_secrets(src)) for _, src in sources]
+    if not show_secrets:
+        for secret in (secret for found in secrets for secret in found):
+            secret["value"], secret["hidden"] = None, True
+        sources = [(uri, _engine.hide_secrets(src)) for uri, src in sources]
     assessments = json.loads(_engine.vex_assessments(sources, vex_rules, vex_complete))
-    devices = [_collect_device(uri, src, sources) for uri, src in sources]
+    devices = [
+        _collect_device(uri, src, sources, found)
+        for (uri, src), found in zip(sources, secrets, strict=True)
+    ]
     for device, assessment in zip(devices, assessments, strict=True):
         device["vexVersion"] = assessment["version"]
         device["vex"] = assessment["findings"]
@@ -822,6 +833,7 @@ def collect_model(
 
     return {
         "title": title,
+        "secretsShown": show_secrets,
         "copyright": copyright,
         # User-supplied Markdown front-matter, rendered to HTML by the same
         # shared renderer the Rust/wasm backends use (raw HTML stripped). Empty
@@ -859,6 +871,7 @@ def build_report(
     logo: str = "",
     vex_rules: str = "",
     vex_complete: bool = False,
+    show_secrets: bool = False,
 ) -> str:
     """Collect the model and render it to a standalone HTML document.
 
@@ -866,6 +879,7 @@ def build_report(
     page; suitable for hosting behind a strict CSP). ``master_key`` (the base64
     ``f5mku -K`` value) decrypts the config's ``$M$…`` secrets first. ``manifest``
     is the optional builder DSL that overrides architecture auto-detection.
+    ``show_secrets`` puts the values of the secrets in the report.
     """
     return render_report(
         collect_model(
@@ -878,6 +892,7 @@ def build_report(
             logo=logo,
             vex_rules=vex_rules,
             vex_complete=vex_complete,
+            show_secrets=show_secrets,
         ),
         embed_console=embed_console,
         report_id=report_id,

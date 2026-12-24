@@ -111,9 +111,10 @@ link edge.ucs core.ucs -label internal'></textarea>
     <div id="mkuGroup" style="display:none; margin-top:1rem;">
       <label class="fld" for="mku">Master key <span class="hint" style="font-weight:400">(<code>f5mku -K</code>)</span></label>
       <input type="password" id="mku" autocomplete="off" placeholder="base64 unit master key — decrypts $M$ secrets">
-      <p class="hint" id="mkuNote">This config contains encrypted secrets (SSL private-key passphrases, …). Enter the unit master key to decrypt and reveal them — without it those values stay locked in the report. Decryption happens here in your browser; the key is never sent anywhere.</p>
+      <p class="hint" id="mkuNote">This config contains encrypted secrets (SSL private-key passphrases, …). Enter the unit master key and select “Show the values of secrets” to see them in the report. Decryption happens here in your browser; the key is never sent anywhere.</p>
     </div>
 
+    <label class="check"><input type="checkbox" id="showSecrets"> Show the values of secrets (the report then holds passwords, keys and community names)</label>
     <label class="check"><input type="checkbox" id="console" checked> Embed the in-browser <code>f5-query</code> console (larger file)</label>
 
     <details class="settings-adv">

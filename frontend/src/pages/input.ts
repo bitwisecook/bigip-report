@@ -546,7 +546,7 @@ const LS_SETTINGS = "f5report-settings";
       count +
       " encrypted secret" +
       (count === 1 ? "" : "s") +
-      " detected (SSL private-key passphrases, …). Enter the unit master key (f5mku -K) to decrypt and reveal them — without it those values stay locked in the report. Decryption happens here in your browser; the key is never sent anywhere.";
+      " detected (SSL private-key passphrases, …). Enter the unit master key (f5mku -K) and select “Show the values of secrets” to see them in the report. Decryption happens here in your browser; the key is never sent anywhere.";
   }
 
   async function probeSecrets(): Promise<void> {
@@ -591,6 +591,7 @@ const LS_SETTINGS = "f5report-settings";
       settings: currentSettings(),
       vexRules,
       vexComplete: vexCompleteEl.checked,
+      showSecrets: byId<HTMLInputElement>("showSecrets").checked,
     };
     const res = await backend.generate(files, opts);
     if (res.locked) revealMku(1);

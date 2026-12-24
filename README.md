@@ -37,6 +37,16 @@ bigip-report-gen bigip://admin@192.0.2.1 -o device.html
 bigip-report-gen estate:site.estate -o estate.html
 ```
 
+The report does not hold the value of a password, a key or an SNMP community. In
+its place is `<REDACTED>`, and the Secrets tab lists the objects that have one.
+A secret without a name, for example in the text of an iRule, stays in the report.
+
+```sh
+# Make a report with the values, for example to find the passphrase of a key.
+# The top of the report says that it holds secrets. Do not send it to others.
+bigip-report-gen backup.ucs --f5mku-file master.key --show-secrets -o private.html
+```
+
 The report names the parts of a device that it cannot read. A live device does
 not give the private keys, so only an archive shows if a certificate and a key
 match. [How the F5 tools name and open their sources](https://github.com/bitwisecook/f5q-rs/blob/main/docs/design/f5/f5-sources.md)

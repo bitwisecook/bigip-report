@@ -49,7 +49,7 @@ parser in Python.
 | `python/f5report/certs.py` | The SSL-certificate + private-key expiry inventory (answers "which certs are expiring, and what do they front?"). |
 | `python/f5report/graph.py` | The object graph, listener fields, and iRule dynamic actions the topology view renders. |
 | `python/f5report/render.py` + `python/f5report/templates/` | MiniJinja rendering to one standalone HTML file (embedded CSS/JS, no external assets). |
-| `python/f5report/__main__.py` | The `f5-report` CLI (`--f5mku` / `--f5mku-file` reveal `$M$` secrets). |
+| `python/f5report/__main__.py` | The `f5-report` CLI (`--f5mku` / `--f5mku-file` decrypt `$M$` secrets, `--show-secrets` puts the values in the report). |
 | `python/f5report/web.py` | A stdlib-only local report server, for browsing a generated report without a static host. |
 | `tests/` | pytest suite + real-world config fixtures (see `../../fixtures/report/PROVENANCE.md`). |
 

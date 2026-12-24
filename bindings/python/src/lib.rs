@@ -138,7 +138,7 @@ fn coerce_sources(sources: &Bound<'_, PyAny>) -> PyResult<Vec<(String, String)>>
 /// `per_file=True`, in which case it returns `[(uri, [values]), …]` in source
 /// order.
 #[pyfunction]
-#[pyo3(signature = (expr, sources, *, merge=false, partitions=None, enable_probes=false, per_file=false, side_inputs=None))]
+#[pyo3(signature = (expr, sources, *, merge=false, partitions=None, enable_probes=false, per_file=false, side_inputs=None, show_secrets=false))]
 fn query(
     expr: &str,
     sources: &Bound<'_, PyAny>,
@@ -150,6 +150,7 @@ fn query(
     // the named input format (json/jsonl/csv/f5log/zone) and bound to `$name`
     // for the query to reference (e.g. `$nat`, `$dns`, `$services`, `$cidrNames`).
     side_inputs: Option<Vec<(String, String, String)>>,
+    show_secrets: bool,
 ) -> PyResult<Py<PyAny>> {
     let py = sources.py();
     let sources = coerce_sources(sources)?;
@@ -168,6 +169,7 @@ fn query(
         enable_probes,
         merge,
         side_inputs: side,
+        show_secrets,
         ..QueryOptions::default()
     };
 
@@ -487,6 +489,12 @@ fn list_secrets(text: &str) -> PyResult<String> {
         .map_err(|e| QueryError::new_err(e.to_string()))
 }
 
+/// Put `<REDACTED>` in place of each secret in an SCF/`bigip.conf` text.
+#[pyfunction]
+fn hide_secrets(text: &str) -> String {
+    bigip_conf::hide::hide_secrets(text).0
+}
+
 /// Run every model-level BIG-IP configuration diagnostic as JSON.
 #[pyfunction]
 fn config_diagnostics(text: &str) -> PyResult<String> {
@@ -697,6 +705,7 @@ fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(sys_file_ssl_keys, m)?)?;
     m.add_function(wrap_pyfunction!(decrypt_secrets, m)?)?;
     m.add_function(wrap_pyfunction!(list_secrets, m)?)?;
+    m.add_function(wrap_pyfunction!(hide_secrets, m)?)?;
     m.add_function(wrap_pyfunction!(config_diagnostics, m)?)?;
     m.add_function(wrap_pyfunction!(vex_assessments, m)?)?;
     m.add_function(wrap_pyfunction!(report_diagnostics, m)?)?;

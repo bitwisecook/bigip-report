@@ -30,6 +30,8 @@ export interface GenerateOptions {
   vexRules?: string;
   /** The supplied snapshots cover all configuration required by the rules. */
   vexComplete?: boolean;
+  /** Put the values of the secrets in the report. */
+  showSecrets?: boolean;
 }
 
 /** Persisted/exported builder settings baked into the generated report. */
@@ -192,9 +194,9 @@ export class WasmBackend implements ReportBackend {
       opts.embedConsole,
       opts.manifest,
       opts.reportId,
-      JSON.stringify({ ...opts.settings, vexRules: opts.vexRules, vexComplete: opts.vexComplete }),
+      JSON.stringify({ ...opts.settings, vexRules: opts.vexRules, vexComplete: opts.vexComplete, showSecrets: opts.showSecrets }),
     );
-    return { html, deviceCount: sources.length, locked: secretTotal > 0 && !opts.masterKey };
+    return { html, deviceCount: sources.length, locked: !!opts.showSecrets && secretTotal > 0 && !opts.masterKey };
   }
 
   async buildArchitecture(devicesJson: string, manifest: string): Promise<string> {

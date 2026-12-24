@@ -96,7 +96,7 @@ fn cert_projected_with_expiry_and_crossref() {
 
 // --- f5mku secret decryption + private-key passphrase surfacing --------------
 
-use bigip_report::decrypt_secrets;
+use bigip_report::{Estate, RenderOptions, VexOptions, collect_estate_model, decrypt_secrets};
 
 // A config whose SSL key is passphrase-protected with an f5mku `$M$` secret.
 // The known key/plaintext pair comes from bigip-f5mku's test vectors.
@@ -122,7 +122,16 @@ ltm virtual /Common/www_https_vs {
 "#;
 
 fn first_cert(scf: &str) -> J {
-    let m = collect_model(&[("inline.scf".to_string(), scf.to_string())], "TLS");
+    let opts = RenderOptions {
+        show_secrets: true,
+        ..RenderOptions::default()
+    };
+    let m = collect_estate_model(
+        &[("inline.scf".to_string(), scf.to_string())],
+        &Estate::default(),
+        &opts,
+        VexOptions::default(),
+    );
     m["devices"][0]["certificates"][0].clone()
 }
 

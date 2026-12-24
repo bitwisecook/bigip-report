@@ -78,9 +78,9 @@
         opts.embedConsole,
         opts.manifest,
         opts.reportId,
-        JSON.stringify({ ...opts.settings, vexRules: opts.vexRules, vexComplete: opts.vexComplete })
+        JSON.stringify({ ...opts.settings, vexRules: opts.vexRules, vexComplete: opts.vexComplete, showSecrets: opts.showSecrets })
       );
-      return { html, deviceCount: sources.length, locked: secretTotal > 0 && !opts.masterKey };
+      return { html, deviceCount: sources.length, locked: !!opts.showSecrets && secretTotal > 0 && !opts.masterKey };
     }
     async buildArchitecture(devicesJson, manifest) {
       await this.initPromise;
@@ -606,7 +606,7 @@
     }
     function revealMku(count) {
       mkuGroup.style.display = "";
-      mkuNote.textContent = count + " encrypted secret" + (count === 1 ? "" : "s") + " detected (SSL private-key passphrases, \u2026). Enter the unit master key (f5mku -K) to decrypt and reveal them \u2014 without it those values stay locked in the report. Decryption happens here in your browser; the key is never sent anywhere.";
+      mkuNote.textContent = count + " encrypted secret" + (count === 1 ? "" : "s") + " detected (SSL private-key passphrases, \u2026). Enter the unit master key (f5mku -K) and select \u201CShow the values of secrets\u201D to see them in the report. Decryption happens here in your browser; the key is never sent anywhere.";
     }
     async function probeSecrets() {
       if (!ready || files.length === 0 || mkuGroup.style.display !== "none") return;
@@ -645,7 +645,8 @@
         reportId: reportId(),
         settings: currentSettings(),
         vexRules,
-        vexComplete: vexCompleteEl.checked
+        vexComplete: vexCompleteEl.checked,
+        showSecrets: byId("showSecrets").checked
       };
       const res = await backend.generate(files, opts);
       if (res.locked) revealMku(1);

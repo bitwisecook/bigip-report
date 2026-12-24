@@ -110,6 +110,9 @@ pub struct RenderOptions {
     /// Optional report logo as an inlined `data:` URI, shown in the report
     /// header. Empty = the f5-query mark, inlined as `<svg>`.
     pub logo: String,
+    /// Put the values of the secrets in the report, which then says so at the
+    /// top. Off, each value is `<REDACTED>`.
+    pub show_secrets: bool,
 }
 
 impl Default for RenderOptions {
@@ -125,6 +128,7 @@ impl Default for RenderOptions {
             copyright: String::new(),
             front_matter: String::new(),
             logo: String::new(),
+            show_secrets: false,
         }
     }
 }
@@ -274,14 +278,6 @@ pub fn build_estate_report(
     opts: &RenderOptions,
     vex_options: crate::VexOptions<'_>,
 ) -> Result<String, ReportError> {
-    let model = crate::collect_estate_model(
-        sources,
-        estate,
-        &opts.title,
-        &opts.cert_pems,
-        &opts.files,
-        opts.architecture.as_deref(),
-        vex_options,
-    );
+    let model = crate::collect_estate_model(sources, estate, opts, vex_options);
     render_report(model, opts)
 }

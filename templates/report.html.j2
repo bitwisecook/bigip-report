@@ -55,6 +55,9 @@
     <button id="themeToggle" title="Toggle light / dark" aria-label="Toggle theme">◐</button>
   </div>
 </header>
+{% if secretsShown %}
+<div class="insight danger secrets-shown"><span class="dot"></span><b>This report holds secrets. It shows the values of passwords, keys and community names. Do not send it to a person who must not know them.</b></div>
+{% endif %}
 
 {% macro chip(label, value, tone='', target='') %}
 <div class="chip {{ tone }}{{ ' chip-link' if target }}"{% if target %} data-target="{{ target }}" role="button" tabindex="0" title="Go to {{ label }}"{% endif %}><span class="chip-val">{{ value }}</span><span class="chip-lbl">{{ label }}</span></div>
@@ -501,7 +504,7 @@
             </ol>
           </div>{% endif %}
           {% if c.chainFindings %}<div><span class="cd-k">Chain findings</span><span class="small">{% for f in c.chainFindings %}<span class="tag amber" title="{{ f.message }}">{{ f.kind }}</span>{% endfor %}</span></div>{% endif %}
-          <div><span class="cd-k">Private key</span>{% if c.hasKey %}<span class="mono small">{{ c.keyPath | leaf }}{% if c.keySecurityType %} · {{ c.keySecurityType }}{% endif %}{% if c.keyPassphrase %} · passphrase {% if c.keyPassphraseEncrypted %}<span class="tag amber">encrypted — supply the f5mku master key to reveal</span>{% else %}<code class="secret">{{ c.keyPassphrase }}</code>{% endif %}{% endif %}</span> · {% endif %}<span class="tag {% if c.keyMatch.status == 'match' %}green{% elif c.keyMatch.status == 'mismatch' %}red{% else %}amber{% endif %}">{{ c.keyMatch.status }}</span> <span class="small">{{ c.keyMatch.message }}</span></div>
+          <div><span class="cd-k">Private key</span>{% if c.hasKey %}<span class="mono small">{{ c.keyPath | leaf }}{% if c.keySecurityType %} · {{ c.keySecurityType }}{% endif %}{% if c.keyPassphrase %} · passphrase {% if c.keyPassphrase == '<REDACTED>' %}hidden{% elif c.keyPassphraseEncrypted %}<span class="tag amber">encrypted — supply the f5mku master key to reveal</span>{% else %}<code class="secret">{{ c.keyPassphrase }}</code>{% endif %}{% endif %}</span> · {% endif %}<span class="tag {% if c.keyMatch.status == 'match' %}green{% elif c.keyMatch.status == 'mismatch' %}red{% else %}amber{% endif %}">{{ c.keyMatch.status }}</span> <span class="small">{{ c.keyMatch.message }}</span></div>
           {% if c.usedByProfiles %}<div><span class="cd-k">Profiles</span><span class="mono small">{{ c.usedByProfiles | join(', ') }}</span></div>{% endif %}
           {% if c.sourcePath %}<div><span class="cd-k">Source</span><span class="mono small">{{ c.sourcePath }}</span></div>{% endif %}
         </div>
@@ -655,18 +658,18 @@
   {#: ---------------- Secrets ---------------- :#}
   {% if d.counts.secrets %}
   <div class="panel" data-panel="secrets">
-    <p class="lm-field-note">Every credential-bearing field in the config — SSL private-key passphrases, monitor / RADIUS / SNMP / iApp secrets. BIG-IP stores these encrypted under the unit master key (<code>f5mku -K</code>). Values are <b>masked</b>: when the report was generated <em>with</em> the master key you can reveal the decrypted secret; otherwise it stays encrypted and cannot be shown. Nothing here was uploaded, and printing only shows secrets you have revealed.</p>
+    <p class="lm-field-note">Every credential-bearing field in the config — SSL private-key passphrases, monitor / RADIUS / SNMP / iApp secrets. BIG-IP stores these encrypted under the unit master key (<code>f5mku -K</code>). {% if secretsShown %}Values are <b>masked</b> until you reveal them: a value that the master key decrypted, or that was not encrypted, can be shown. Printing only shows secrets you have revealed.{% else %}This report does not hold the values. To see them, make the report again with <code>--show-secrets</code>.{% endif %} Nothing here was uploaded.</p>
     <div class="secrets-summary"></div>
     <div class="tablewrap">
     <table class="grid secret-grid">
       <thead><tr><th>Object</th><th>Field</th><th>Secret</th></tr></thead>
       <tbody>
       {% for s in d.secrets %}
-      <tr class="searchable secret-row" data-search="{{ s.object }} {{ s.field }}">
+      <tr class="searchable secret-row"{% if s.hidden %} data-hidden{% endif %} data-search="{{ s.object }} {{ s.field }}">
         <td class="mono small">{{ s.object }}</td>
         <td class="mono"><span class="tag">{{ s.field }}</span></td>
         <td class="mono small secret-cell">
-          <span class="secret-mask">••••••••••••</span>{% if s.encrypted %} <span class="tag amber" title="Regenerate the report with the f5mku master key to reveal">encrypted</span>{% else %}<code class="secret-val" hidden>{{ s.value }}</code> <button type="button" class="secret-reveal">Reveal</button>{% endif %}
+          <span class="secret-mask">••••••••••••</span>{% if s.hidden %} <span class="tag{% if not s.encrypted %} amber{% endif %}" title="The report does not hold the value">{% if s.encrypted %}encrypted{% else %}clear text{% endif %}</span>{% elif s.encrypted %} <span class="tag amber" title="Regenerate the report with the f5mku master key to reveal">encrypted</span>{% else %}<code class="secret-val" hidden>{{ s.value }}</code> <button type="button" class="secret-reveal">Reveal</button>{% endif %}
         </td>
       </tr>
       {% endfor %}

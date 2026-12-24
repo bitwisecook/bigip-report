@@ -21,8 +21,8 @@ engine as a **library** (PyO3), while this crate is the same generator
   OpenPGP implementation; it never leaves the browser.
 - **`f5mku` secret decryption** — paste the base64 unit master key
   (`f5mku -K`) and the config's `$M$…` secrets (SSL private-key passphrases,
-  monitor / RADIUS / SNMP secrets) are decrypted locally so the report shows
-  them in clear.
+  monitor / RADIUS / SNMP secrets) are decrypted locally. The report
+  shows them only if you select **Show the values of secrets**.
 - The generated report includes the object tables, reference/orphan analysis,
   the **SSL-certificate expiry inventory** (with live days-to-expiry and the
   paired private key), the Mermaid topology explorer, the listener simulator and

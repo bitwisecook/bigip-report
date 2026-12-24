@@ -339,6 +339,7 @@ class _Handler(BaseHTTPRequestHandler):
             if not sources:
                 self._text(400, "no config files uploaded")
                 return
+            show_secrets = fields.get("showSecrets", "false").lower() == "true"
             embed = fields.get("embedConsole", "true").lower() != "false"
             secret_total = sum(
                 len(json.loads(_engine.list_secrets(t))) for _u, t in sources
@@ -348,6 +349,7 @@ class _Handler(BaseHTTPRequestHandler):
                 title=fields.get("title") or "F5 BIG-IP Configuration Report",
                 embed_console=embed,
                 master_key=fields.get("masterKey") or None,
+                show_secrets=show_secrets,
                 report_id=fields.get("reportId") or str(_uuid.uuid4()),
                 manifest=fields.get("manifest") or None,
                 vex_rules=fields.get("vexRules", ""),
@@ -355,12 +357,12 @@ class _Handler(BaseHTTPRequestHandler):
             )
         finally:
             _rmtree(tmp)
-        locked = "1" if (secret_total > 0 and not fields.get("masterKey")) else "0"
+        locked = show_secrets and secret_total > 0 and not fields.get("masterKey")
         self._text(
             200,
             html,
             "text/html; charset=utf-8",
-            {"X-Device-Count": len(sources), "X-Secrets-Locked": locked},
+            {"X-Device-Count": len(sources), "X-Secrets-Locked": int(locked)},
         )
 
     def _architecture(self, fields) -> None:

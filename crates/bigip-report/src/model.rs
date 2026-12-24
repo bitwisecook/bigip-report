@@ -13,6 +13,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
 
+use bigip_conf::hide::hide_secrets;
 use bigip_conf::vex::{self, Coverage, Rules};
 use regex::Regex;
 use serde_json::{Map, Value as J};
@@ -23,6 +24,7 @@ use crate::jutil::{barr, bbool, bstr, sarr, truthy};
 use f5q_query::QueryOptions;
 
 use crate::query::{Estate, LiveDevice, Source, query};
+use crate::render::RenderOptions;
 
 /// Whether `uri` names an iApp presentation source. The LSP recognises the
 /// same conventional names; reports use the URI because a UCS/SCF source has
@@ -1733,17 +1735,23 @@ fn order_virtual_profiles(device: &mut Map<String, J>) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_device(
     uri: &str,
     source: &str,
+    raw: &str,
     all_sources: &[Source],
     estate: &Estate,
     cert_pems: &HashMap<String, String>,
     files: &[J],
     analysis_time: i64,
+    show_secrets: bool,
 ) -> J {
     let sources: Vec<Source> = vec![(uri.to_string(), source.to_string())];
-    let opts = estate.options(&sources);
+    let opts = QueryOptions {
+        show_secrets,
+        ..estate.options(&sources)
+    };
 
     // One reference-graph walk per referable container, up front.
     let refmaps: HashMap<&str, HashMap<String, Vec<J>>> = REFERABLE
@@ -2052,12 +2060,11 @@ fn collect_device(
         crate::tls::collect_tls(source, bigip_version, cert_pems, analysis_time),
     );
 
-    // Secret inventory (Secrets tab). Values are clear text only when the
-    // config was decrypted with the f5mku master key upstream.
-    device.insert(
-        "secrets".into(),
-        J::Array(crate::secrets::collect_secrets(source)),
-    );
+    let mut secrets = crate::secrets::collect_secrets(raw);
+    if !show_secrets {
+        crate::secrets::hide_values(&mut secrets);
+    }
+    device.insert("secrets".into(), J::Array(secrets));
 
     // APM access-profile walk (APM tab): follow every `apm profile access` out
     // to its policy, items, agents and resources. Read from the config text —
@@ -2075,10 +2082,11 @@ fn collect_device(
         .and_then(J::as_array)
         .cloned()
         .unwrap_or_default();
-    device.insert(
-        "forensics".into(),
-        crate::forensics::collect_forensics(files, &rule_slice),
-    );
+    let mut forensics = crate::forensics::collect_forensics(files, &rule_slice);
+    if !show_secrets {
+        crate::forensics::hide_content(&mut forensics);
+    }
+    device.insert("forensics".into(), forensics);
 
     // Offline security-posture findings (Security tab): default credentials,
     // SNMP/password-policy weaknesses, plaintext secrets, exposed private
@@ -2086,7 +2094,7 @@ fn collect_device(
     // table, the crypt verification it relies on, and the documented limits.
     device.insert(
         "security".into(),
-        crate::security::collect_security(source, files),
+        crate::security::collect_security(raw, files),
     );
 
     // Tag every displayed object with its partition (from the full path) and
@@ -2357,43 +2365,53 @@ pub fn collect_model_with_vex(
     manifest: Option<&str>,
     vex_options: VexOptions<'_>,
 ) -> J {
-    collect_estate_model(
-        sources,
-        &Estate::default(),
-        title,
-        cert_pems,
-        files,
-        manifest,
-        vex_options,
-    )
+    let opts = RenderOptions {
+        title: title.to_owned(),
+        cert_pems: cert_pems.clone(),
+        files: files.clone(),
+        architecture: manifest.map(str::to_owned),
+        ..RenderOptions::default()
+    };
+    collect_estate_model(sources, &Estate::default(), &opts, vex_options)
 }
 
 /// [`collect_model_with_vex`] for sources that can be devices of an estate.
+///
+/// The model holds the value of a secret only with
+/// [`RenderOptions::show_secrets`].
 #[must_use]
-#[allow(clippy::implicit_hasher)] // the caller (wasm/CLI) always uses std HashMap
 pub fn collect_estate_model(
     sources: &[Source],
     estate: &Estate,
-    title: &str,
-    cert_pems: &HashMap<String, HashMap<String, String>>,
-    files: &HashMap<String, Vec<J>>,
-    manifest: Option<&str>,
+    opts: &RenderOptions,
     vex_options: VexOptions<'_>,
 ) -> J {
+    let show_secrets = opts.show_secrets;
+    let hidden: Vec<Source>;
+    let shown = if show_secrets {
+        sources
+    } else {
+        let hide = |(uri, text): &Source| (uri.clone(), hide_secrets(text).0);
+        hidden = sources.iter().map(hide).collect();
+        &hidden
+    };
     let analysis_time = crate::clock::now_epoch_seconds();
     let empty_pems = HashMap::new();
     let empty_files: Vec<J> = Vec::new();
     let devices: Vec<J> = sources
         .iter()
-        .map(|(uri, src)| {
+        .zip(shown)
+        .map(|((uri, raw), (_, src))| {
             let mut device = collect_device(
                 uri,
                 src,
-                sources,
+                raw,
+                shown,
                 estate,
-                cert_pems.get(uri).unwrap_or(&empty_pems),
-                files.get(uri).map_or(&empty_files, |v| v.as_slice()),
+                opts.cert_pems.get(uri).unwrap_or(&empty_pems),
+                opts.files.get(uri).map_or(&empty_files, Vec::as_slice),
                 analysis_time,
+                show_secrets,
             );
             let assessment = vex::assess(uri, src, vex_options.rules, vex_options.coverage);
             device["vexVersion"] = serde_json::json!(assessment.version);
@@ -2402,7 +2420,7 @@ pub fn collect_estate_model(
         })
         .collect();
 
-    let architecture = f5q_query::build_architecture(&devices, manifest);
+    let architecture = f5q_query::build_architecture(&devices, opts.architecture.as_deref());
     let enrichment = crate::enrich::build_enrichment(&devices, &architecture);
 
     let mut totals: Map<String, J> = Map::new();
@@ -2422,7 +2440,8 @@ pub fn collect_estate_model(
         .collect();
 
     let mut model = Map::new();
-    model.insert("title".into(), J::String(title.into()));
+    model.insert("title".into(), J::String(opts.title.clone()));
+    model.insert("secretsShown".into(), J::Bool(show_secrets));
     model.insert("engine_version".into(), J::String(ENGINE_VERSION.into()));
     model.insert("git_hash".into(), J::String(GIT_HASH.into()));
     model.insert("version".into(), J::String(GIT_DESCRIBE.into()));

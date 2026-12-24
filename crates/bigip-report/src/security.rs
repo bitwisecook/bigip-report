@@ -401,7 +401,7 @@ fn check_snmp_communities(id: &'static str, ctx: &Ctx) -> Vec<Finding> {
             } else {
                 "Default SNMP community string"
             },
-            evidence: format!("community `{name}` uses the default string \"{community_name}\" with {access} access"),
+            evidence: format!("community `{name}` uses a default string with {access} access"),
             remediation: "Replace the community string with a unique, hard-to-guess value, and prefer SNMPv3 with authentication/privacy over v1/v2c communities.",
             source: format!("sys snmp communities {name}"),
             reference: None,

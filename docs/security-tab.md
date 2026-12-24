@@ -111,11 +111,10 @@ applicable** with that reason.
 - A **partial `bigip.conf`** (no `auth password-policy` block, no UCS
   filestore, no `/etc/shadow`) shows more **not applicable** / **could not
   inspect** results. That is the report telling you what it could not check.
-- The report's query console embeds the raw source text verbatim so live
-  queries can run against it, as every other tab does, so a stored password
-  hash is not absent from the HTML file. The guarantee is narrower: the
-  Security tab's own findings never carry a hash, salt, candidate password,
-  or any other secret value — only the verdict.
+- The checks read the original source, and the report embeds a text with
+  `<REDACTED>` in place of each secret that has a name. With `--show-secrets`
+  the embedded text is the original. The findings of this tab never carry a
+  hash, salt, candidate password or any other secret value, only the verdict.
 
 ## Why it is built this way
 

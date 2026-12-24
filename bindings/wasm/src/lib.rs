@@ -290,6 +290,7 @@ pub fn generate_report(
         copyright: setting("copyright"),
         front_matter: setting("frontMatter"),
         logo: setting("logo"),
+        show_secrets: settings["showSecrets"].as_bool().unwrap_or(false),
     };
     let rules: Option<Rules> = settings
         .get("vexRules")

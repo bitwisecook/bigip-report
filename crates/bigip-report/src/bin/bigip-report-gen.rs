@@ -61,6 +61,8 @@ options:
       --f5mku KEY        base64 unit master key (f5mku -K) — decrypts the config's
                          $M$ secrets (SSL key passphrases, monitor/RADIUS/SNMP secrets)
       --f5mku-file FILE  read the base64 master key from FILE
+      --show-secrets     put the values of passwords and other secrets in the report.
+                         Without it, each is <REDACTED>, also with --f5mku
       --include-extras   fold every config/*.conf UCS member (partitions, GTM) in
       --no-console       omit the in-browser WASM query console (smaller page)
       --copyright TEXT   copyright / confidentiality notice shown in the footer
@@ -98,6 +100,7 @@ struct Args {
     vex_complete: bool,
     insecure: bool,
     no_prompt: bool,
+    show_secrets: bool,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -142,6 +145,7 @@ fn parse_args() -> Result<Args, ExitCode> {
             "--f5mku" => a.f5mku = Some(need(&mut it, &arg)?),
             "--f5mku-file" => a.f5mku_file = Some(need(&mut it, &arg)?),
             "--include-extras" => a.include_extras = true,
+            "--show-secrets" => a.show_secrets = true,
             "--no-console" => a.no_console = true,
             "--copyright" => a.copyright = Some(need(&mut it, &arg)?),
             "--copyright-file" => a.copyright_file = Some(need(&mut it, &arg)?),
@@ -434,6 +438,9 @@ fn run() -> Result<(), (u8, String)> {
         (Some(k), None) => Some(k.clone()),
         (None, None) => None,
     };
+    if master_key.is_some() && !args.show_secrets && args.format != OutputFormat::Vex {
+        eprintln!("bigip-report-gen: the report hides the values, use --show-secrets to see them");
+    }
     if let Some(key) = &master_key {
         for entry in &mut loaded {
             let (clear, _) =
@@ -507,32 +514,25 @@ fn run_report(
         .collect();
 
     let emit_model = args.format == OutputFormat::Model;
+    let opts = RenderOptions {
+        title,
+        generated_at: Timestamp::now()
+            .strftime("%Y-%m-%d %H:%M:%S UTC")
+            .to_string(),
+        embed_console: !args.no_console,
+        cert_pems,
+        files,
+        architecture: None,
+        report_id: String::new(),
+        copyright,
+        front_matter,
+        logo,
+        show_secrets: args.show_secrets,
+    };
     let out = if emit_model {
-        let model = collect_estate_model(
-            &sources,
-            estate,
-            &title,
-            &cert_pems,
-            &files,
-            None,
-            vex_options,
-        );
+        let model = collect_estate_model(&sources, estate, &opts, vex_options);
         serde_json::to_string_pretty(&model).map_err(|e| (2, e.to_string()))?
     } else {
-        let opts = RenderOptions {
-            title,
-            generated_at: Timestamp::now()
-                .strftime("%Y-%m-%d %H:%M:%S UTC")
-                .to_string(),
-            embed_console: !args.no_console,
-            cert_pems,
-            files,
-            architecture: None,
-            report_id: String::new(),
-            copyright,
-            front_matter,
-            logo,
-        };
         build_estate_report(&sources, estate, &opts, vex_options).map_err(|e| (2, e.to_string()))?
     };
 

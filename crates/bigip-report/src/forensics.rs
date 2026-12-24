@@ -16,6 +16,10 @@
 //!
 //! Output is `{files: [...enriched...], checklist: [...findings...]}`.
 
+use std::sync::LazyLock;
+
+use bigip_conf::hide::HIDDEN;
+use regex::Regex;
 use serde_json::{Map, Value as J, json};
 
 /// Stock TMOS / Linux accounts present on a clean BIG-IP. A `passwd` entry
@@ -335,6 +339,64 @@ fn scan_irules(rules: &[J]) -> Vec<IruleFinding> {
         });
     }
     findings
+}
+
+/// Files that hold passwords, or commands with passwords, in no fixed form.
+const PASSWORD_FILES: &[&str] = &[
+    "_history",
+    ".netrc",
+    ".pgpass",
+    ".my.cnf",
+    ".mysql_secret",
+    ".curlrc",
+    ".wgetrc",
+];
+
+/// Drop the content of the files that hold passwords, and hide the value of
+/// each setting with the name of a secret in the others.
+pub(crate) fn hide_content(forensics: &mut J) {
+    let Some(files) = forensics["files"].as_array_mut() else {
+        return;
+    };
+    for file in files {
+        let path = file["path"].as_str().unwrap_or_default();
+        let named = PASSWORD_FILES.iter().any(|end| path.ends_with(end));
+        let Some(content) = file["content"].as_str() else {
+            continue;
+        };
+        if named || content.contains("PRIVATE KEY-----") {
+            file["content"] = J::Null;
+            file["sensitive"] = J::Bool(true);
+        } else {
+            // In PAM, `password` is also the name of a management group.
+            let spaced = !path.starts_with("etc/pam.d/");
+            let lines = content.split('\n').map(|line| hide_in_line(line, spaced));
+            file["content"] = J::String(lines.collect::<Vec<_>>().join("\n"));
+        }
+    }
+}
+
+static SECRET_SETTING: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?i)[\w.-]*(?:passw|passphrase|passwd|bindpw|rootbindpw|pwd|secret|community|token|credential|api_?key)[\w.-]*["']?(\s*[=:]\s*|\s+)\S"#,
+    )
+    .expect("the pattern is constant")
+});
+static SECRET_FORM: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\$(?:1|5|6|2[aby]|y|M)\$[^\s:'\x22]+|://[^\s/:@]*:[^\s/@]+@")
+        .expect("the pattern is constant")
+});
+
+fn hide_in_line(line: &str, spaced: bool) -> String {
+    let setting = SECRET_SETTING.captures_iter(line).find_map(|found| {
+        let gap = found.get(1)?;
+        (spaced || gap.as_str().contains(['=', ':'])).then_some(gap.end())
+    });
+    let line = match setting {
+        Some(at) => format!("{}{HIDDEN}", &line[..at]),
+        None => line.to_owned(),
+    };
+    SECRET_FORM.replace_all(&line, HIDDEN).into_owned()
 }
 
 /// Build the Forensics model for one device from its file inventory and iRules.
