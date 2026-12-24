@@ -16,11 +16,13 @@ use std::sync::OnceLock;
 use bigip_conf::vex::{self, Coverage, Rules};
 use regex::Regex;
 use serde_json::{Map, Value as J};
+use tcl_bigip_schema::profile_defaults::{BigipVersion, profile_field_defaults};
 use tcl_registry::events::EventRegistry;
-use tcl_registry::profile_defaults::{BigipVersion, profile_field_defaults};
 
 use crate::jutil::{barr, bbool, bstr, sarr, truthy};
-use crate::query::{Source, query};
+use crate::query::{Source, query_each};
+use crate::rule_findings::{EmbeddedIruleFindings, embedded_irule_findings};
+use bigip_conf::value::{Address, Destination};
 
 /// Whether `uri` names an iApp presentation source. The LSP recognises the
 /// same conventional names; reports use the URI because a UCS/SCF source has
@@ -77,20 +79,35 @@ pub fn collect_iapp_diagnostic_evidence(uri: &str, sources: &[Source]) -> J {
     } else {
         None
     };
-    match (presentation, implementation, peer.is_some()) {
-        (true, false, true) => serde_json::json!({
+    let implementation_source = if presentation {
+        peer
+    } else {
+        sources
+            .iter()
+            .find(|(source_uri, _)| implementation && source_uri == uri)
+            .map(|(_, source)| source.as_str())
+    };
+    let covered = implementation_source
+        .map(iapp_source_references)
+        .is_some_and(|references| references.complete_references().is_some());
+    match (presentation, implementation, peer.is_some(), covered) {
+        (true, false, true, true) => serde_json::json!({
             "state": "complete",
             "message": "Presentation and implementation were supplied; cross-file iApp checks are complete.",
         }),
-        (true, false, false) => serde_json::json!({
+        (true, false, false, _) => serde_json::json!({
             "state": "presentation_only",
             "message": "Only the iApp presentation was supplied; implementation-reference checks (IAPP7001 and IAPP7002) could not be evaluated.",
         }),
-        (false, true, true) => serde_json::json!({
+        (false, true, true, true) => serde_json::json!({
             "state": "complete",
             "message": "Implementation and presentation were supplied; cross-file iApp checks are complete.",
         }),
-        (false, true, false) => serde_json::json!({
+        (_, _, true, false) => serde_json::json!({
+            "state": "partial_source",
+            "message": "Both files were supplied; unknown source entry or naming leaves unused-field checks unavailable.",
+        }),
+        (false, true, false, _) => serde_json::json!({
             "state": "implementation_only",
             "message": "Only the iApp implementation was supplied; presentation-field checks (IAPP7001) could not be evaluated.",
         }),
@@ -137,6 +154,16 @@ pub fn collect_config_diagnostics(source: &str) -> J {
     )
 }
 
+fn iapp_source_references(source: &str) -> bigip_conf::apl::IappSourceReferences {
+    let environment = tcl_registry::model::ingress::resolve_environment("f5-iapps");
+    bigip_conf::apl::extract_iapp_var_refs_with_context(
+        source,
+        environment.analyser_profile(),
+        environment.default_context_registry(),
+        tcl_lexer::LexerConfig::from_grammar(environment.grammar()),
+    )
+}
+
 /// Collect model and iApp diagnostics for one report source. The conventional
 /// iApp presentation/implementation filenames let a multi-file report perform
 /// every IAPP7001–7003 check offline; partial input remains explicit through
@@ -144,30 +171,30 @@ pub fn collect_config_diagnostics(source: &str) -> J {
 #[must_use]
 pub fn collect_report_diagnostics(uri: &str, source: &str, sources: &[Source]) -> J {
     use bigip_conf::validator::ConfigDiagnosticSubject;
-    use tcl_lsp_core::diagnostic_report::embedded_irule_findings;
 
     let mut diagnostics = bigip_conf::validator::validate_bigip_source(source, "Common");
     if is_iapp_presentation_uri(uri) {
         let model = bigip_conf::apl::parse_apl(source);
-        let refs = iapp_peer(uri, sources, true).map(bigip_conf::apl::extract_iapp_var_refs);
+        let refs = iapp_peer(uri, sources, true).map(iapp_source_references);
         diagnostics.extend(bigip_conf::apl::validate_iapp_presentation(
             &model,
-            refs.as_deref(),
+            refs.as_ref()
+                .and_then(bigip_conf::apl::IappSourceReferences::complete_references),
             tcl_registry::model::ingress::resolve_environment("f5-iapps").analyser_profile(),
         ));
     } else if is_iapp_implementation_uri(uri)
         && let Some(presentation) = iapp_peer(uri, sources, false)
     {
         let model = bigip_conf::apl::parse_apl(presentation);
-        let refs = bigip_conf::apl::extract_iapp_var_refs(source);
+        let refs = iapp_source_references(source);
         diagnostics.extend(bigip_conf::apl::validate_iapp_implementation(
-            &refs,
+            refs.references(),
             Some(&model),
             tcl_registry::model::ingress::resolve_environment("f5-iapps").analyser_profile(),
         ));
     }
     let lines = tcl_lexer::LineIndex::new(source);
-    let rules = embedded_irule_findings(source, None);
+    let rules = embedded_irule_findings(source);
     let mut output: Vec<J> = diagnostics
         .iter()
         .map(|diagnostic| {
@@ -193,9 +220,9 @@ fn report_irule_diagnostics(
     uri: &str,
     source: &str,
     lines: &tcl_lexer::LineIndex,
-    rules: Vec<tcl_lsp_core::diagnostic_report::EmbeddedIruleFindings>,
+    rules: Vec<EmbeddedIruleFindings>,
 ) -> impl Iterator<Item = J> {
-    use tcl_lsp_core::diagnostic_policy::{FindingData, Policy, apply};
+    use tcl_ide_diagnostics::diagnostic_policy::{Policy, apply};
 
     let policy = Policy::default();
     rules.into_iter().flat_map(move |rule| {
@@ -206,7 +233,7 @@ fn report_irule_diagnostics(
                 let finding = shown.finding;
                 let start = lines.position_at_utf16(finding.span.start(), source);
                 let end = lines.position_at_utf16(finding.span.end(), source);
-                let mut row = serde_json::json!({
+                let row = serde_json::json!({
                     "code": finding.code.as_str(),
                     "message": finding.message,
                     "severity": format!("{:?}", shown.severity).to_ascii_lowercase(),
@@ -219,15 +246,6 @@ fn report_irule_diagnostics(
                     "endColumn": end.character.get() + 1,
                     "tab": "rules",
                 });
-                if let Some(FindingData::IrulesAdvisory(assessment)) = &finding.data {
-                    row["advisory"] = serde_json::json!({
-                        "cve": assessment.advisory.cve,
-                        "article": assessment.advisory.article,
-                        "url": assessment.advisory.article_url(),
-                        "applicability": assessment.applicability.as_str(),
-                        "targetVersion": assessment.target_version,
-                    });
-                }
                 row
             })
             .collect::<Vec<_>>()
@@ -575,26 +593,6 @@ fn build_apps(device: &Map<String, J>) -> J {
     J::Array(out)
 }
 
-/// Split a BIG-IP destination into `(address, port)`.
-fn split_dest(dest: &str) -> (String, String) {
-    if dest.is_empty() {
-        return (String::new(), String::new());
-    }
-    let leaf = dest.rsplit('/').next().unwrap_or(dest);
-    let colons = leaf.matches(':').count();
-    if colons >= 2 {
-        // IPv6: address holds the colons, port after a dot.
-        if let Some(idx) = leaf.rfind('.') {
-            return (leaf[..idx].to_string(), leaf[idx + 1..].to_string());
-        }
-        return (leaf.to_string(), String::new());
-    }
-    if let Some(idx) = leaf.rfind(':') {
-        return (leaf[..idx].to_string(), leaf[idx + 1..].to_string());
-    }
-    (leaf.to_string(), String::new())
-}
-
 /// A string array field, cleaned per element.
 fn clean_arr(m: &Map<String, J>, key: &str) -> Vec<J> {
     sarr(m, key)
@@ -605,13 +603,8 @@ fn clean_arr(m: &Map<String, J>, key: &str) -> Vec<J> {
 
 /// Map every object's full-path to the full-paths that reference it (the
 /// engine's `referenced_by` graph builtin, surfaced verbatim).
-fn refmap(sources: &[Source], container: &str) -> HashMap<String, Vec<J>> {
-    let expr = format!("{container}[] | {{p: .\"full-path\", by: referenced_by(.)}}");
+fn refmap(rows: Vec<J>) -> HashMap<String, Vec<J>> {
     let mut out: HashMap<String, Vec<J>> = HashMap::new();
-    let rows = match query(&expr, sources) {
-        Ok(r) => r,
-        Err(_) => return out,
-    };
     for r in rows {
         if let J::Object(m) = r {
             let p = m.get("p").and_then(J::as_str).unwrap_or("").to_string();
@@ -632,7 +625,16 @@ fn used_by(used: &HashMap<String, Vec<J>>, fp: &str) -> Vec<J> {
 // --- per-type shaping --------------------------------------------------------
 
 fn shape_virtual(f: &Map<String, J>) -> J {
-    let (addr, port) = split_dest(bstr(f, "destination"));
+    let (addr, port) =
+        Destination::try_parse(bstr(f, "destination")).map_or_default(|destination| {
+            let address = match destination.address {
+                Address::Ip(_) => destination
+                    .ip_address()
+                    .map_or_else(String::new, |address| address.to_string()),
+                _ => destination.address.to_string(),
+            };
+            (address, destination.port.spelling)
+        });
     let fp = bstr(f, "full-path");
     let disabled = bbool(f, "disabled") || bstr(f, "state") == "disabled";
 
@@ -782,10 +784,10 @@ fn shape_rule(f: &Map<String, J>, used: &HashMap<String, Vec<J>>) -> J {
     // firing order rather than alphabetical order (which scrambles the
     // lifecycle, e.g. CLIENTSSL_HANDSHAKE ahead of CLIENT_ACCEPTED).
     let command_registry = tcl_registry::model::ingress::static_context_for("f5-irules").commands();
-    let identities = tcl_compiler::realm::document_realm_bindings(
+    let identities = tcl_binding::realm::document_realm_bindings(
         &body,
         tcl_dialect::DialectProfile::irules(),
-        command_registry,
+        command_registry.facts(),
     );
     let discovered: BTreeSet<String> =
         tcl_registry::events::top_level_when_handlers_with_registry_and_head_resolver(
@@ -1741,11 +1743,26 @@ fn collect_device(
 ) -> J {
     let sources: Vec<Source> = vec![(uri.to_string(), source.to_string())];
 
-    // One reference-graph walk per referable container, up front.
-    let refmaps: HashMap<&str, HashMap<String, Vec<J>>> = REFERABLE
-        .iter()
-        .map(|name| (*name, refmap(&sources, container_path(name))))
+    // One read of the source gives each container and each reference map.
+    let containers = || {
+        [CONTAINERS, GTM_CONTAINERS, SECURITY_CONTAINERS]
+            .into_iter()
+            .flatten()
+    };
+    let expressions: Vec<String> = containers()
+        .map(|(_, container)| format!("{container}[]"))
+        .chain(REFERABLE.iter().map(|name| {
+            let container = container_path(name);
+            format!("{container}[] | {{p: .\"full-path\", by: referenced_by(.)}}")
+        }))
         .collect();
+    let mut results = query_each(&expressions, &sources).into_iter();
+    let mut container_rows: HashMap<&str, Vec<J>> = containers()
+        .map(|(key, _)| *key)
+        .zip(results.by_ref())
+        .collect();
+    let refmaps: HashMap<&str, HashMap<String, Vec<J>>> =
+        REFERABLE.iter().copied().zip(results.map(refmap)).collect();
 
     let empty_refmap: HashMap<String, Vec<J>> = HashMap::new();
 
@@ -1771,8 +1788,8 @@ fn collect_device(
     add_config_diagnostics(&mut device, uri, source, all_sources);
     device.insert("gtmRules".into(), collect_gtm_rules(source));
 
-    for (key, container) in CONTAINERS {
-        let rows = fields_of(query(&format!("{container}[]"), &sources).unwrap_or_default());
+    for (key, _) in CONTAINERS {
+        let rows = fields_of(container_rows.remove(key).unwrap_or_default());
         let used = refmaps.get(key).unwrap_or(&empty_refmap);
         let shaped: Vec<J> = match *key {
             "virtuals" => rows.iter().map(shape_virtual).collect(),
@@ -1808,8 +1825,8 @@ fn collect_device(
     // containers — these feed the GTM section and the cross-device architecture
     // linker (a GTM server's virtual-server destinations point at LTM virtuals).
     let gtm_used: HashMap<String, Vec<J>> = HashMap::new();
-    for (key, container) in GTM_CONTAINERS {
-        let rows = fields_of(query(&format!("{container}[]"), &sources).unwrap_or_default());
+    for (key, _) in GTM_CONTAINERS {
+        let rows = fields_of(container_rows.remove(key).unwrap_or_default());
         let shaped: Vec<J> = match *key {
             "gtmWideips" => rows
                 .iter()
@@ -1828,8 +1845,8 @@ fn collect_device(
     }
 
     // AFM firewall + NAT inventory (the security posture view).
-    for (key, container) in SECURITY_CONTAINERS {
-        let rows = fields_of(query(&format!("{container}[]"), &sources).unwrap_or_default());
+    for (key, _) in SECURITY_CONTAINERS {
+        let rows = fields_of(container_rows.remove(key).unwrap_or_default());
         let shaped: Vec<J> = match *key {
             "firewallPolicies" => rows.iter().map(shape_fw_policy).collect(),
             "firewallRuleLists" => rows.iter().map(shape_fw_rule_list).collect(),
@@ -2454,6 +2471,7 @@ mod app_tests {
 
     #[test]
     fn rule_events_use_top_level_rooted_normalised_owner() {
+        crate::install_surfaces();
         let mut fields = Map::new();
         fields.insert("name".into(), J::String("r".into()));
         fields.insert("full-path".into(), J::String("/Common/r".into()));
@@ -2474,6 +2492,7 @@ mod app_tests {
 
     #[test]
     fn rule_events_ignore_when_text_stored_as_data() {
+        crate::install_surfaces();
         let mut fields = Map::new();
         fields.insert("name".into(), J::String("r".into()));
         fields.insert("full-path".into(), J::String("/Common/r".into()));
@@ -2495,6 +2514,7 @@ mod config_diagnostic_tests {
 
     #[test]
     fn report_model_preserves_and_routes_validator_output() {
+        crate::install_surfaces();
         let source = "ltm pool /Common/empty {\n}\n\
                       ltm data-group internal /Common/bad {\n  type ip\n  records {\n    nope { }\n  }\n}\n\
                       ltm rule /Common/a {\n  when HTTP_REQUEST { one }\n}\n\
@@ -2545,6 +2565,7 @@ mod config_diagnostic_tests {
 
     #[test]
     fn registry_diagnostics_route_to_the_object_index() {
+        crate::install_surfaces();
         let source = "ltm virtual /Common/vs { fallback-persistence /Common/missing }\n";
         let mut device = Map::new();
         let sources = vec![("memory://config.bigip.conf".to_owned(), source.to_owned())];
@@ -2560,6 +2581,7 @@ mod config_diagnostic_tests {
 
     #[test]
     fn iapp_diagnostics_are_global_routed_to_apps_and_mark_partial_evidence() {
+        crate::install_surfaces();
         let presentation =
             "#include \"missing.inc\"\nsection basic {\n  string addr\n  string port\n}\n";
         let implementation = "set ok $::basic__addr\nset missing $::basic__missing\n";

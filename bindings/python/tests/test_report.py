@@ -100,7 +100,7 @@ def test_relative_custom_profile_names_ordered_by_traffic():
     )
     m = collect_model([("mem://x", scf)], title="T")
     vs = next(v for d in m["devices"] for v in d["virtuals"] if v["name"] == "relvs")
-    assert vs["profiles"] == ["my_tcp", "my_http"], vs["profiles"]
+    assert vs["profiles"] == ["/Common/my_tcp", "/Common/my_http"], vs["profiles"]
 
 
 def test_totals_sum_devices():

@@ -69,6 +69,7 @@ fn arch(model: &J) -> &J {
 
 #[test]
 fn architecture_is_always_present() {
+    crate::install_surfaces();
     let m = collect_model(&sources(), "Estate");
     let a = arch(&m);
     assert_eq!(a["defined"], J::Bool(false), "no manifest -> auto only");
@@ -78,6 +79,7 @@ fn architecture_is_always_present() {
 
 #[test]
 fn auto_detects_tier_hop() {
+    crate::install_surfaces();
     let m = collect_model(&sources(), "Estate");
     let a = arch(&m);
     let links = a["links"].as_array().unwrap();
@@ -95,6 +97,7 @@ fn auto_detects_tier_hop() {
 
 #[test]
 fn pool_member_without_address_uses_name() {
+    crate::install_surfaces();
     // A tier-1 pool member declared by keyed name only (no `address` property);
     // the IP lives in the name. The hop must still be detected.
     let tier1 = "#TMSH-VERSION: 15.1.0
@@ -129,6 +132,7 @@ ltm virtual-address /Common/10.2.0.20 {
 
 #[test]
 fn tiers_are_assigned_by_depth() {
+    crate::install_surfaces();
     let m = collect_model(&sources(), "Estate");
     let devs = arch(&m)["devices"].as_array().unwrap();
     let tier = |i: usize| devs[i]["tier"].as_i64().unwrap();
@@ -138,6 +142,7 @@ fn tiers_are_assigned_by_depth() {
 
 #[test]
 fn tcl_manifest_overrides_and_links() {
+    crate::install_surfaces();
     // The manifest is a small Tcl script parsed with the real Tcl tokeniser.
     let manifest = r#"
         # architecture of this estate
@@ -169,6 +174,7 @@ fn tcl_manifest_overrides_and_links() {
 
 #[test]
 fn malformed_manifest_is_reported_not_fatal() {
+    crate::install_surfaces();
     // An unbalanced brace makes the Tcl tokeniser fail.
     let m = collect_model_with_architecture(
         &sources(),
@@ -180,4 +186,10 @@ fn malformed_manifest_is_reported_not_fatal() {
     assert!(a.get("manifestError").is_some(), "tokeniser error surfaced");
     // Auto-detection still ran.
     assert_eq!(a["links"].as_array().unwrap().len(), 1);
+}
+
+/// Install the surfaces the binary installs, before a test's first registry
+/// read.
+fn install_surfaces() {
+    tcl_catalogue::install().expect("the surface set installs");
 }

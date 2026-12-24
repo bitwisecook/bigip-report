@@ -27,9 +27,8 @@
 
 use std::fmt::Write as _;
 
-use tcl_compiler::analyser::Analyser;
+use tcl_ide_format::formatting::{FormatterConfig, format_tcl};
 use tcl_lexer::highlight_ranges_with_config;
-use tcl_lsp_core::formatting::{FormatterConfig, format_tcl};
 
 /// Format an iRule body with the F5 iRules Style Guide formatter in the
 /// `f5-irules` dialect — the dialect matters because TMM accepts `}{` (e.g.
@@ -42,7 +41,11 @@ pub fn format_irule_source(source: &str) -> String {
     // One resolved profile carries every dialect fact the formatter needs
     // — the iRules lexer grammar included.
     let config = FormatterConfig::for_dialect("f5-irules");
-    format_tcl(source, &config, registry)
+    format_tcl(source, &config, registry.facts(), |source, input| {
+        tcl_irules::analyser()
+            .with_resolved_input(input.clone())
+            .analyse(source, input.analyser_profile().name)
+    })
 }
 
 /// One finding, flattened for the front-end.
@@ -72,7 +75,7 @@ pub fn analyze_irule(source: &str) -> String {
     // on the right characters. The displayed code is this formatted source.
     let formatted = format_irule_source(source);
     let source = formatted.as_str();
-    let result = Analyser::new().analyse(source, "f5-irules");
+    let result = tcl_irules::analyser().analyse(source, "f5-irules");
 
     let mut findings: Vec<Finding> = result
         .diagnostics
@@ -315,6 +318,15 @@ fn push_json_string(s: &str, out: &mut String) {
     out.push('"');
 }
 
+/// The whole-file lexer config for an iRule, resolved once through the
+/// ingress: `}{` splits words and `{*}` is inert, so highlighting reads the
+/// rule as TMM does rather than as Tcl 9.
+pub(crate) fn irules_file_config() -> tcl_lexer::LexerConfig {
+    tcl_lexer::LexerConfig::for_file_grammar(
+        tcl_registry::model::resolve_environment("f5-irules").grammar(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -413,13 +425,4 @@ mod tests {
         assert!(json.contains("\"severity\":\"hint\""));
         assert!(json.contains("tk-event"));
     }
-}
-
-/// The whole-file lexer config for an iRule, resolved once through the
-/// ingress: `}{` splits words and `{*}` is inert, so highlighting reads the
-/// rule as TMM does rather than as Tcl 9.
-pub(crate) fn irules_file_config() -> tcl_lexer::LexerConfig {
-    tcl_lexer::LexerConfig::for_file_grammar(
-        tcl_registry::model::resolve_environment("f5-irules").grammar(),
-    )
 }

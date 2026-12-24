@@ -91,3 +91,23 @@ pub(crate) fn query(expr: &str, sources: &[Source]) -> Result<Vec<J>, ReportErro
     }
     Ok(out)
 }
+
+/// The rows of each expression. The sources are read once for all of them. An
+/// expression that fails gives no rows.
+pub(crate) fn query_each(expressions: &[String], sources: &[Source]) -> Vec<Vec<J>> {
+    let lists: Vec<_> = expressions.iter().map(|e| format!("[{e}]")).collect();
+    let mut together = query(&format!("[{}]", lists.join(", ")), sources).unwrap_or_default();
+    if let [J::Array(rows)] = together.as_mut_slice()
+        && rows.len() == expressions.len()
+        && rows.iter().all(J::is_array)
+    {
+        return rows
+            .iter_mut()
+            .filter_map(|row| row.as_array_mut().map(std::mem::take))
+            .collect();
+    }
+    expressions
+        .iter()
+        .map(|e| query(e, sources).unwrap_or_default())
+        .collect()
+}

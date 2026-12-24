@@ -684,6 +684,7 @@ fn build_enrichment(devices_json: &str, architecture_json: &str) -> PyResult<Str
 /// The native BIG-IP query engine binding.
 #[pymodule]
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    tcl_catalogue::install().expect("the shipped surface set installs");
     m.add("__version__", f5q_query::VERSION)?;
     m.add("__package_version__", env!("CARGO_PKG_VERSION"))?;
     m.add("__git_hash__", bigip_report::GIT_HASH)?;

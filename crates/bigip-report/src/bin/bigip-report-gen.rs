@@ -497,6 +497,7 @@ fn write_output(output: &str, out: &[u8], kind: &str, devices: usize) -> Result<
 const WORKER_STACK_SIZE: usize = 64 * 1024 * 1024;
 
 fn main() -> ExitCode {
+    tcl_catalogue::install().expect("the shipped surface set installs");
     let result = std::thread::Builder::new()
         .stack_size(WORKER_STACK_SIZE)
         .spawn(run)

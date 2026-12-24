@@ -9,7 +9,7 @@ use bigip_conf::parser::parse_bigip_conf;
 use bigip_conf::tls::import_bigip_tls;
 use bigip_conf::validator::{ProfileDefaultState, collect_profile_default_evidence};
 use serde_json::{Map, Value as J};
-use tcl_registry::profile_defaults::BigipVersion;
+use tcl_bigip_schema::profile_defaults::BigipVersion;
 use tcl_sslictcl::{
     ClientFamily, EstimateInput, KeyMatchStatus, TrustPurpose, embedded_dataset, estimate,
 };
