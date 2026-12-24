@@ -70,10 +70,16 @@ CPython **stable ABI** (`abi3`, 3.10 floor), so one wheel loads on every CPython
 from 3.10 up — the interpreter you build with need not match the one that runs it.
 
 ```bash
+# Make a Python environment for this work, and install the build tool.
 python -m venv .venv && . .venv/bin/activate
 pip install maturin
+
+# Build the Rust part and install the package.
+# A change of a Python file then needs no new build.
 cd bindings/python
-maturin develop          # builds _engine and installs f5report editable
+maturin develop
+
+# Run the tests. They read the files in fixtures and need no BIG-IP.
 pytest tests/
 ```
 
@@ -82,10 +88,19 @@ pytest tests/
 Command line:
 
 ```bash
-f5-report device.ucs -o report.html                 # one device
+# Make a report of one device from its UCS backup.
+f5-report device.ucs -o report.html
+
+# Make one report of many devices, and give it a title.
 f5-report *.ucs -t "Production Estate" -o estate.html
-f5-report backup.ucs --passphrase "$PW"             # encrypted UCS
-f5-report device.ucs --json -o model.json           # raw report model
+
+# Read an encrypted UCS. The shell gets the passphrase from the variable PW.
+f5-report backup.ucs --passphrase "$PW"
+
+# Write the data of the report as JSON, for a different program.
+f5-report device.ucs --json -o model.json
+
+# Read a configuration file. This form does not need the f5-report command.
 python -m f5report samples/bigip/bigip.conf -o out.html
 ```
 
@@ -100,16 +115,25 @@ Ctrl-C and SIGTERM stop accepting requests and let active requests finish.
 As a library — the query engine is right there:
 
 ```python
+"""Show the pools that no other object uses, and make a report.
+
+The program reads a UCS backup. It does not connect to a device.
+"""
+
 import f5report
 
-sources = f5report.load_paths(["device.ucs"])          # UCS → SCF, in-process
+# Read the configuration out of the backup. The steps after this one use it.
+sources = f5report.load_paths(["device.ucs"])
 
-# Drive the DSL directly; results come back as native dict/list/str/…
+# Find each pool that no virtual server, policy or iRule names.
+# The result is a Python list with the names.
 orphan_pools = f5report.query(
     '.ltm.pool[] | select((referenced_by(.) | length) == 0) | .name',
     sources,
 )
+print(orphan_pools)
 
+# Make the report. It is one HTML file, and it needs no web server.
 html = f5report.build_report(sources, title="Production LTM")
 open("report.html", "w").write(html)
 ```

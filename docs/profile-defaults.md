@@ -66,7 +66,10 @@ K5903 and K9476 before planning an upgrade.
 This profile does not repeat its inherited cipher settings:
 
 ```tcl
+# The next line gives the version. The report uses it to select the default values.
 #TMSH-VERSION: 21.1.0.1
+
+# This profile sets no ciphers, so it gets them from its parent profile.
 ltm profile client-ssl /Common/application_tls {
     defaults-from /Common/clientssl
 }

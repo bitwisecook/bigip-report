@@ -4,12 +4,6 @@ Generate a self-contained HTML report from BIG-IP configurations and archives.
 The Rust renderer, Python CLI, shared TypeScript front end, in-report query
 console, and in-browser report generator are maintained here.
 
-```sh
-make setup
-make assets
-cargo run --locked -p bigip-report --features cli -- input.ucs -o report.html
-```
-
 ## Install
 
 On Linux (x86_64) and macOS (arm64), install the `bigip-report-gen` command from
@@ -17,10 +11,49 @@ the latest release. The installer checks the download against `SHA256SUMS` and
 installs to `~/.local/bin`. Set `BIGIP_REPORT_PREFIX` to use another directory.
 
 ```sh
+# Download the newest release, make sure that it is complete, and install it.
 curl -fsSL https://github.com/bitwisecook/bigip-report/releases/latest/download/install.sh | sh
 ```
 
+## Make a report
+
+The input can be a UCS, a QKView, an SCF or a `bigip.conf`. It can also be a
+device, or an estate file that names many devices. The report only reads from a
+device, and it never holds a password.
+
+```sh
+# Make a report from a UCS backup. The command changes nothing else.
+bigip-report-gen backup.ucs -o backup.html
+
+# Type the password of the devices. The command line does not show it.
+read -rs F5_PASSWORD && export F5_PASSWORD
+
+# Make a report of one device. The command uses iControl REST first.
+# It reads with tmsh what REST does not give.
+bigip-report-gen bigip://admin@192.0.2.1 -o device.html
+
+# Make one report of each device in an estate file.
+# If a device does not answer, the report names it and shows the other devices.
+bigip-report-gen estate:site.estate -o estate.html
+```
+
+The report names the parts of a device that it cannot read. A live device does
+not give the private keys, so only an archive shows if a certificate and a key
+match. [How the F5 tools name and open their sources](https://github.com/bitwisecook/f5q-rs/blob/main/docs/design/f5/f5-sources.md)
+describes the estate file and the credentials.
+
 ## Build from source
+
+```sh
+# Get the libraries that the report uses.
+make setup
+
+# Build the styles and the scripts that go into the report.
+make assets
+
+# Read a UCS backup and write one HTML file. The command changes nothing else.
+cargo run --locked -p bigip-report --features cli -- input.ucs -o report.html
+```
 
 `make setup` fetches the published Tcl and F5Q tags. The F5Q tag pins the
 configuration libraries and the standalone [archive reader](https://github.com/bitwisecook/bigip-archive-rs) used by every report target.

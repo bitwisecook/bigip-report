@@ -55,7 +55,9 @@ Requires the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` (matching the
 pinned `wasm-bindgen` crate version), and `python3`:
 
 ```bash
-bash build-wasm.sh          # → dist/index.html (WASM + glue inlined, one file)
+# Build the page. The result is one file, dist/index.html.
+# Open it in a browser. It needs no web server.
+bash build-wasm.sh
 ```
 
 The script honours `CARGO_TARGET_DIR` and packages the module from that same
