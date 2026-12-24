@@ -10,6 +10,18 @@ make assets
 cargo run --locked -p bigip-report --features cli -- input.ucs -o report.html
 ```
 
+## Install
+
+On Linux (x86_64) and macOS (arm64), install the `bigip-report-gen` command from
+the latest release. The installer checks the download against `SHA256SUMS` and
+installs to `~/.local/bin`. Set `BIGIP_REPORT_PREFIX` to use another directory.
+
+```sh
+curl -fsSL https://github.com/bitwisecook/bigip-report/releases/latest/download/install.sh | sh
+```
+
+## Build from source
+
 `make setup` fetches the published Tcl and F5Q tags. The F5Q tag pins the
 configuration libraries and the standalone [archive reader](https://github.com/bitwisecook/bigip-archive-rs) used by every report target.
 

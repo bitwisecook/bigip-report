@@ -22,10 +22,13 @@ jobs:
         include:
           - os: ubuntu-24.04
             arch: x86_64
+            target: x86_64-unknown-linux-gnu
           - os: macos-14
             arch: arm64
+            target: aarch64-apple-darwin
           - os: windows-latest
             arch: x86_64
+            target: x86_64-pc-windows-msvc
     steps:
       - name: Check out the SHA-256 repository
         shell: bash
@@ -126,7 +129,8 @@ jobs:
             --bin bigip-report-gen
           ext=""
           [ "${{ runner.os }}" = "Windows" ] && ext=".exe"
-          out="f5-report-cli-${REPORT_VERSION}-${REPORT_OS}-${{ matrix.arch }}${ext}"
+          # The name has no version, so releases/latest/download serves it.
+          out="bigip-report-gen-${{ matrix.target }}${ext}"
           cp "target/release/bigip-report-gen${ext}" "${out}"
           echo "CLI_PATH=${out}" >> "$GITHUB_OUTPUT"
 
@@ -226,3 +230,30 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: ${{ steps.build.outputs.HTML_PATH }}
+
+  # The installer checks what it downloads against SHA256SUMS, so publish both
+  # after every binary is attached.
+  installer:
+    needs: [build, single-file-html]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # gh release upload attaches the installer and checksums
+    steps:
+      - name: Check out the SHA-256 repository
+        run: |
+          git clone --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          git fetch --no-tags origin "$GITHUB_REF"
+          git checkout --detach "$GITHUB_SHA"
+      - name: Publish the installer and the checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash scripts/install/test_installer.sh
+          mkdir dist
+          gh release download "$GITHUB_REF_NAME" --dir dist
+          rm -f dist/SHA256SUMS
+          sed "s/@@INSTALLER_VERSION_TAG@@/${GITHUB_REF_NAME}/" scripts/install/install.sh > dist/install.sh
+          (cd dist && sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS")
+          gh release upload "$GITHUB_REF_NAME" --clobber dist/install.sh "$RUNNER_TEMP/SHA256SUMS"

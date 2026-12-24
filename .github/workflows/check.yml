@@ -31,6 +31,7 @@ jobs:
           git clone --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
           git fetch --no-tags origin "$GITHUB_REF"
           git checkout --detach "$GITHUB_SHA"
+      - run: bash scripts/install/test_installer.sh
       - run: make setup
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
