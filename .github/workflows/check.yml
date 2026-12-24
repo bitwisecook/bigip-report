@@ -54,7 +54,7 @@ jobs:
           corepack enable npm
           make assets
           git diff --exit-code -- frontend/dist
-      - run: make test CARGO=mbx
+      - run: make test TEST_CARGO=mbx
       - name: Check Python binding
         run: mbx check --locked --all-targets --manifest-path bindings/python/Cargo.toml
       - name: Check browser bindings
