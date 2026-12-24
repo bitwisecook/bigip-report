@@ -37,6 +37,11 @@ jobs:
         with:
           toolchain: stable
           target: wasm32-unknown-unknown
+          # The next step keeps the build output.
+          cache: false
+      - uses: jdx/mr-boxington-action@fa2438baea736deb5fc7c78eb80d1d1625f34bed # v1.10.2
+        with:
+          version: 2.5.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ">=26.15.1 <27"
@@ -49,12 +54,12 @@ jobs:
           corepack enable npm
           make assets
           git diff --exit-code -- frontend/dist
-      - run: make test
+      - run: make test CARGO=mbx
       - name: Check Python binding
-        run: cargo check --locked --all-targets --manifest-path bindings/python/Cargo.toml
+        run: mbx check --locked --all-targets --manifest-path bindings/python/Cargo.toml
       - name: Check browser bindings
         run: |
           source .deps/tcl-lsp/scripts/dev/wasm-cc-env.sh
           wasm_cc_prepare
-          cargo check --locked --target wasm32-unknown-unknown --manifest-path bindings/wasm/Cargo.toml
-          cargo check --locked --target wasm32-unknown-unknown --manifest-path bindings/query-wasm/Cargo.toml
+          mbx check --locked --target wasm32-unknown-unknown --manifest-path bindings/wasm/Cargo.toml
+          mbx check --locked --target wasm32-unknown-unknown --manifest-path bindings/query-wasm/Cargo.toml
