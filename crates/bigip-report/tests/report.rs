@@ -67,6 +67,7 @@ fn len(v: &[J]) -> u64 {
 /// derivation of it. See the module header for why they share a process.
 #[test]
 fn the_estate_model_has_the_shape_the_report_renders_from() {
+    crate::install_surfaces();
     let m = model();
     model_shape(&m);
     device_has_all_sections(&m);
@@ -246,6 +247,7 @@ fn model_json_serialisable(m: &J) {
 
 #[test]
 fn tmsh_version_adds_k5903_release_lifecycle() {
+    crate::install_surfaces();
     let sources = vec![(
         "mem://bigip-21.1.conf".to_owned(),
         "#TMSH-VERSION: 21.1.0.1\n".to_owned(),
@@ -267,6 +269,7 @@ fn tmsh_version_adds_k5903_release_lifecycle() {
 
 #[test]
 fn lifecycle_panel_is_rendered_without_loading_remote_assets() {
+    crate::install_surfaces();
     let sources = vec![(
         "mem://bigip-21.0.conf".to_owned(),
         "#TMSH-VERSION: 21.0.0\n".to_owned(),
@@ -288,6 +291,7 @@ fn lifecycle_panel_is_rendered_without_loading_remote_assets() {
 
 #[test]
 fn build_report_html_self_contained() {
+    crate::install_surfaces();
     let sources = vec![load("lab-device-01.ucs")];
     let opts = RenderOptions {
         title: "Solo".into(),
@@ -350,6 +354,7 @@ fn build_report_html_self_contained() {
 
 #[test]
 fn tls_assurance_is_multi_sni_versioned_and_self_contained() {
+    crate::install_surfaces();
     let source = r"#TMSH-VERSION: 17.1
 ltm profile client-ssl /Common/base {
     defaults-from /Common/clientssl
@@ -430,6 +435,7 @@ ltm virtual /Common/https {
 
 #[test]
 fn configuration_diagnostics_render_in_their_object_tabs() {
+    crate::install_surfaces();
     let source = "ltm pool /Common/empty {\n}\n\
                   ltm rule /Common/a {\n  when HTTP_REQUEST { one }\n}\n\
                   ltm rule /Common/b {\n  when HTTP_REQUEST { two }\n}\n\
@@ -588,6 +594,7 @@ fn rendered_irule_advisory_keeps_version_evidence_and_vendor_link() {
 
 #[test]
 fn iapp_diagnostics_render_globally_and_in_the_apps_view() {
+    crate::install_surfaces();
     let sources = vec![
         (
             "test://iapp/presentation.apl".to_owned(),
@@ -624,6 +631,7 @@ fn iapp_diagnostics_render_globally_and_in_the_apps_view() {
 
 #[test]
 fn footer_shows_version_and_git_hash() {
+    crate::install_surfaces();
     let sources = vec![load("lab-device-01.ucs")];
     let opts = RenderOptions {
         title: "Estate Report".into(),
@@ -667,6 +675,7 @@ fn footer_shows_version_and_git_hash() {
 
 #[test]
 fn project_marks_inlined_as_svg_with_unique_ids() {
+    crate::install_surfaces();
     let sources = vec![load("lab-device-01.ucs")];
     let opts = RenderOptions {
         title: "Marks".into(),
@@ -739,6 +748,7 @@ fn project_marks_inlined_as_svg_with_unique_ids() {
 
 #[test]
 fn forensics_tab_present_with_file_inventory() {
+    crate::install_surfaces();
     // A file inventory (as the wasm/CLI entry points extract it) drives the
     // Forensics tab: the tab appears, and the checklist verdicts are embedded.
     let files = std::collections::HashMap::from([(
@@ -781,6 +791,7 @@ fn forensics_tab_present_with_file_inventory() {
 
 #[test]
 fn web_shell_irule_surfaces_forensics_tab_without_files() {
+    crate::install_surfaces();
     // A config-only source (no UCS) whose iRule uses eval in an HTTP event:
     // the forensic file inventory is empty, but the flagged finding must still
     // surface the Forensics tab.
@@ -805,6 +816,7 @@ fn web_shell_irule_surfaces_forensics_tab_without_files() {
 
 #[test]
 fn no_forensics_tab_without_files() {
+    crate::install_surfaces();
     // A bare bigip.conf source (no archive) → no forensic files → no tab.
     let opts = RenderOptions {
         title: "NoFx".into(),
@@ -822,6 +834,7 @@ fn no_forensics_tab_without_files() {
 
 #[test]
 fn security_tab_flags_default_admin_credential() {
+    crate::install_surfaces();
     // admin/admin, SHA-512-crypt — the flagship default-credential check.
     //
     // The *finding* itself never carries the stored hash/salt/candidate (see
@@ -856,6 +869,7 @@ fn security_tab_flags_default_admin_credential() {
 
 #[test]
 fn security_tab_present_even_with_no_findings_to_confirm() {
+    crate::install_surfaces();
     // A bare config with nothing to check still shows the tab (positive
     // assurance / documented limitation), never an alarming false positive.
     let opts = RenderOptions {
@@ -905,6 +919,7 @@ fn vex_findings_reach_the_security_panel() {
 
 #[test]
 fn console_can_be_disabled() {
+    crate::install_surfaces();
     let sources = vec![load("lab-device-01.ucs")];
     let opts = RenderOptions {
         title: "NoConsole".into(),
@@ -927,6 +942,7 @@ fn console_can_be_disabled() {
 
 #[test]
 fn relative_custom_profile_names_ordered_by_traffic() {
+    crate::install_surfaces();
     // A virtual attaches custom profiles by partition-relative name; the
     // profile inventory is keyed by full path. Traffic ordering must still
     // resolve them (by leaf) so the transport profile leads the application
@@ -954,6 +970,7 @@ fn relative_custom_profile_names_ordered_by_traffic() {
 
 #[test]
 fn profile_defaults_follow_the_bigip_version() {
+    crate::install_surfaces();
     let report_profile = |version: &str| {
         let scf = format!(
             "#TMSH-VERSION: {version}\nltm profile client-ssl /Common/custom_clientssl {{ }}\n"
@@ -983,6 +1000,7 @@ fn profile_defaults_follow_the_bigip_version() {
 
 #[test]
 fn bigip_21_1_ai_defaults_and_mcp_persistence_reach_the_report() {
+    crate::install_surfaces();
     let scf = "#TMSH-VERSION: 21.1.0.1\n\
                ltm profile aimcp /Common/ai { }\n\
                ltm profile json /Common/json_ai { }\n\
@@ -1008,4 +1026,10 @@ fn bigip_21_1_ai_defaults_and_mcp_persistence_reach_the_report() {
     assert_eq!(persistence["fields"]["type"], "mcp");
     // `none` is an empty value in F5Q.
     assert_eq!(persistence["fields"]["mcp-encryption-passphrase"], "");
+}
+
+/// Install the surfaces the binary installs, before a test's first registry
+/// read.
+fn install_surfaces() {
+    tcl_catalogue::install().expect("the surface set installs");
 }

@@ -48,13 +48,14 @@ f5q-query = { path = "../../.deps/f5q-rs/crates/f5q-query", default-features = f
 bigip-conf = { path = "../../.deps/bigip-conf-rs/crates/bigip-conf" }
 # Tcl formatter + highlighter + iRules command registry for the report's iRule
 # Format button — runs the same formatter as the LSP / `tcl` CLI, client-side.
-tcl-lsp-core = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
-tcl-lexer = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1", features = ["html"] }
-tcl-registry = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
+tcl-catalogue = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
+tcl-ide-format = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
+tcl-lexer = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c", features = ["html"] }
+tcl-registry = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
 # Analyser (diagnostics + optimiser suggestions) for the report's inline
 # iRule diagnostics toggle.
-tcl-compiler = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
-tcl-core-types = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
+tcl-irules = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
+tcl-core-types = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
 wasm-bindgen = "=0.2.130"
 serde_json = { version = "1", features = ["preserve_order"] }
 

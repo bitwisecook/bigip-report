@@ -8,7 +8,7 @@ assets:
 
 test:
 	cargo test --locked --workspace --all-features
-	cd frontend && npm run typecheck && npm run lint
+	cd frontend && npm run typecheck && npm run lint && node --test src/network/address.test.mjs
 
 wheel: assets
 	maturin build --locked --release --manifest-path bindings/python/Cargo.toml --out report-wheels

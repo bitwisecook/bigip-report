@@ -81,6 +81,7 @@ fn device() -> J {
 
 #[test]
 fn firewall_objects_are_projected() {
+    crate::install_surfaces();
     let d = device();
 
     let addr = d["firewallAddressLists"].as_array().unwrap();
@@ -110,6 +111,7 @@ fn firewall_objects_are_projected() {
 
 #[test]
 fn firewall_rule_list_rules_are_structured() {
+    crate::install_surfaces();
     let d = device();
     let rls = d["firewallRuleLists"].as_array().unwrap();
     assert_eq!(rls.len(), 1);
@@ -137,6 +139,7 @@ fn firewall_rule_list_rules_are_structured() {
 
 #[test]
 fn nat_objects_are_projected() {
+    crate::install_surfaces();
     let d = device();
 
     let src = d["natSourceTranslations"].as_array().unwrap();
@@ -157,4 +160,10 @@ fn nat_objects_are_projected() {
     let pol = d["natPolicies"].as_array().unwrap();
     assert_eq!(pol.len(), 1);
     assert_eq!(pol[0]["name"], "nat-pol");
+}
+
+/// Install the surfaces the binary installs, before a test's first registry
+/// read.
+fn install_surfaces() {
+    tcl_catalogue::install().expect("the surface set installs");
 }

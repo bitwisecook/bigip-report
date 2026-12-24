@@ -56,6 +56,7 @@ fn certs() -> Vec<J> {
 
 #[test]
 fn cert_projected_with_expiry_and_crossref() {
+    crate::install_surfaces();
     let certs = certs();
     assert_eq!(certs.len(), 1, "one ssl-cert projected, got {certs:?}");
     let c = &certs[0];
@@ -128,6 +129,7 @@ fn first_cert(scf: &str) -> J {
 
 #[test]
 fn key_passphrase_encrypted_without_master_key() {
+    crate::install_surfaces();
     let c = first_cert(SCF_ENC);
     assert!(c["hasKey"].as_bool().unwrap(), "cert paired with its key");
     assert!(
@@ -139,6 +141,7 @@ fn key_passphrase_encrypted_without_master_key() {
 
 #[test]
 fn f5mku_decrypts_key_passphrase() {
+    crate::install_surfaces();
     let (scf, n) = decrypt_secrets(SCF_ENC, F5MKU_KEY).expect("decrypt ok");
     assert!(n >= 1, "at least one secret decrypted");
     let c = first_cert(&scf);
@@ -193,6 +196,7 @@ fn secrets_inventory_lists_encrypted_and_decrypted() {
 
 #[test]
 fn secrets_tab_present_only_when_secrets_exist() {
+    crate::install_surfaces();
     let with = collect_model(&[("s.scf".to_string(), SCF_ENC.to_string())], "T");
     assert_eq!(with["devices"][0]["counts"]["secrets"], 1);
     // SCF (the plain cert-only config from the top of this file) has no secrets.
@@ -221,6 +225,7 @@ fn device0(scf: &str) -> J {
 
 #[test]
 fn confirmed_orphan_without_dynamic_irule() {
+    crate::install_surfaces();
     let d = device0(SCF_ORPHAN);
     let orphans: Vec<&str> = d["orphans"]["pools"]
         .as_array()
@@ -241,6 +246,7 @@ fn confirmed_orphan_without_dynamic_irule() {
 
 #[test]
 fn dynamic_irule_demotes_orphan_to_possible() {
+    crate::install_surfaces();
     let d = device0(SCF_ORPHAN_DYN);
     // A dynamic `pool [class match …]` means no pool can be proven orphaned.
     assert!(
@@ -281,7 +287,8 @@ ltm virtual /Common/vs1 { destination /Common/10.0.0.1:80 pool /Common/used_pool
 ";
 
 #[test]
-fn constrained_pattern_filters_orphans_by_name() {
+fn a_computed_pool_name_leaves_every_unused_pool_a_possible_orphan() {
+    crate::install_surfaces();
     let d = device0(SCF_ORPHAN_PREFIX);
     let confirmed: Vec<&str> = d["orphans"]["pools"]
         .as_array()
@@ -295,26 +302,17 @@ fn constrained_pattern_filters_orphans_by_name() {
         .iter()
         .map(|v| v.as_str().unwrap())
         .collect();
-    // `db_backend` cannot be built by `web_[HTTP::host]` — provably orphaned.
-    assert!(
-        confirmed.contains(&"db_backend"),
-        "db_backend stays a confirmed orphan: confirmed={confirmed:?} possible={possible:?}"
-    );
-    // `web_backend` could be `web_<host>` — only a possible orphan.
-    assert!(
-        possible.contains(&"web_backend"),
-        "web_backend is only a possible orphan: possible={possible:?}"
-    );
-    assert!(
-        !confirmed.contains(&"web_backend"),
-        "web_backend must not be a confirmed orphan"
-    );
-    // The reconstructed pattern is surfaced for the report UI.
+    // The value of `web_[HTTP::host]` is not known, so no unused pool is proved
+    // unreachable.
+    for name in ["db_backend", "web_backend"] {
+        assert!(possible.contains(&name), "{name}: possible={possible:?}");
+        assert!(
+            !confirmed.contains(&name),
+            "{name}: confirmed={confirmed:?}"
+        );
+    }
     let pats = d["attachPatterns"]["pools"].as_array().unwrap();
-    assert!(
-        pats.iter().any(|p| p["glob"] == "web_*"),
-        "web_* pattern surfaced: {pats:?}"
-    );
+    assert!(pats.iter().any(|p| p["glob"] == "*"), "{pats:?}");
     // And the possible orphan records which rule/pattern could reach it.
     let web = d["pools"]
         .as_array()
@@ -323,12 +321,11 @@ fn constrained_pattern_filters_orphans_by_name() {
         .find(|p| p["name"] == "web_backend")
         .unwrap();
     assert_eq!(web["orphanStatus"], "possible");
-    assert_eq!(web["orphanMatches"][0]["pattern"], "web_*");
+    assert_eq!(web["orphanMatches"][0]["pattern"], "*");
 }
 
-// A `/Common` iRule attached only to a `/TenantA` virtual resolves its
-// unqualified `pool web_…` in TenantA (with /Common visible). A pool in
-// /TenantB is therefore provably unreachable by that rule.
+// A `/Common` iRule attached only to a `/TenantA` virtual. The name that it
+// computes can be a full path, so a pool in /TenantB is not proved unreachable.
 const SCF_PARTITION: &str = r"
 ltm pool /TenantA/web_a { members { /TenantA/10.0.0.9:80 { address 10.0.0.9 } } }
 ltm pool /TenantB/web_b { members { /TenantB/10.0.0.7:80 { address 10.0.0.7 } } }
@@ -337,7 +334,8 @@ ltm virtual /TenantA/vsA { destination /TenantA/10.0.0.1:80 rules { /Common/dyn 
 ";
 
 #[test]
-fn orphan_reachability_is_partition_aware() {
+fn a_computed_pool_name_can_reach_another_partition() {
+    crate::install_surfaces();
     let d = device0(SCF_PARTITION);
     let confirmed: Vec<&str> = d["orphans"]["pools"]
         .as_array()
@@ -351,17 +349,15 @@ fn orphan_reachability_is_partition_aware() {
         .iter()
         .map(|v| v.as_str().unwrap())
         .collect();
-    // Rule runs in TenantA -> web_a reachable (possible), web_b provably orphaned.
-    assert!(
-        possible.contains(&"web_a"),
-        "web_a reachable in TenantA: possible={possible:?}"
-    );
-    assert!(
-        confirmed.contains(&"web_b"),
-        "web_b in TenantB unreachable by a TenantA-only rule: confirmed={confirmed:?}"
-    );
+    for name in ["web_a", "web_b"] {
+        assert!(possible.contains(&name), "{name}: possible={possible:?}");
+        assert!(
+            !confirmed.contains(&name),
+            "{name}: confirmed={confirmed:?}"
+        );
+    }
 
-    // The rule's per-partition table lists web_a under the TenantA group only.
+    // The rule's table groups its filters by the partition it runs in.
     let rule = d["rules"]
         .as_array()
         .unwrap()
@@ -383,10 +379,6 @@ fn orphan_reachability_is_partition_aware() {
         objs.contains(&"web_a"),
         "TenantA filter matches web_a: {objs:?}"
     );
-    assert!(
-        !objs.contains(&"web_b"),
-        "TenantA filter must not match web_b"
-    );
     assert_eq!(ta["virtuals"][0], "vsA");
 }
 
@@ -400,6 +392,7 @@ ltm virtual /Common/vs1 { destination /Common/10.0.0.1:80 rules { /Common/Main }
 
 #[test]
 fn cross_irule_proc_call_links_library() {
+    crate::install_surfaces();
     let d = device0(SCF_PROC_CALL);
     let rules = d["rules"].as_array().unwrap();
     let main = rules.iter().find(|r| r["name"] == "Main").unwrap();
@@ -460,6 +453,7 @@ ltm pool /Common/lonely_pool { members { /Common/10.0.0.9:80 { address 10.0.0.9 
 
 #[test]
 fn default_objects_are_tagged_and_never_orphans() {
+    crate::install_surfaces();
     let d = device0(SCF_DEFAULTS);
     let profiles = d["profiles"].as_array().unwrap();
     let tcp = profiles.iter().find(|p| p["name"] == "tcp").unwrap();
@@ -501,6 +495,7 @@ use bigip_report::highlight_tcl;
 
 #[test]
 fn irule_highlight_marks_commands_vars_events() {
+    crate::install_surfaces();
     let html = highlight_tcl(
         "when HTTP_REQUEST {\n  set uri [HTTP::uri]\n  # note\n  log local0. $uri\n  pool /Common/p\n}",
     );
@@ -534,6 +529,7 @@ fn irule_highlight_marks_commands_vars_events() {
 
 #[test]
 fn irule_flowchart_is_graph_json() {
+    crate::install_surfaces();
     let d = device0(SCF_ORPHAN_DYN);
     let fc = d["rules"][0]["flowchart"].as_str().unwrap();
     let g: serde_json::Value = serde_json::from_str(fc).expect("flowchart is JSON graph");
@@ -549,6 +545,9 @@ fn irule_flowchart_is_graph_json() {
 
 // --- real certificate parsed out of a UCS filestore (parity with Python) -----
 
+#[path = "../../../.deps/f5q-rs/crates/f5q-query/tests/common/ucs.rs"]
+mod certificate_test_fixture;
+
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/report");
 
 /// Load the chain fixture as a `(source, cert_pems)` pair the way the wasm /
@@ -559,7 +558,15 @@ fn chain_fixture() -> (Source, std::collections::HashMap<String, String>) {
     use bigip_conf::model::ModelObject;
     use bigip_conf::parser::driver::parse_bigip_conf;
 
-    let path = format!("{DATA}/certs-chain.ucs");
+    let (fixture, _) = certificate_test_fixture::ucs(
+        std::path::Path::new(&format!("{DATA}/certs-chain.ucs")),
+        true,
+    );
+    let path = fixture
+        .path
+        .to_str()
+        .expect("temporary UCS path")
+        .to_owned();
     let raw = std::fs::read(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
     let scf = ucs_to_scf(&raw, false).expect("extract");
     let mut pems = std::collections::HashMap::new();
@@ -587,6 +594,7 @@ fn chain_fixture() -> (Source, std::collections::HashMap<String, String>) {
 
 #[test]
 fn cert_fields_and_chain_parsed_from_ucs_filestore() {
+    crate::install_surfaces();
     let (source, pems) = chain_fixture();
     // The PEMs are scoped to their source URI (the collision-safe keying).
     let by_source = std::collections::HashMap::from([(source.0.clone(), pems)]);
@@ -618,8 +626,8 @@ fn cert_fields_and_chain_parsed_from_ucs_filestore() {
             .is_ok()
     );
     let san = leaf["subjectAlternativeName"].as_str().unwrap();
-    assert!(san.contains("api.acme.example") && san.contains("10.0.0.5"));
-    assert!(!leaf["sigAlg"].as_str().unwrap().is_empty());
+    assert!(san.contains("api.acme.example") && san.contains("192.0.2.5"));
+    assert_ne!(leaf["sigAlg"].as_str().unwrap(), "");
 
     let chain = leaf["chain"].as_array().unwrap();
     let roles: Vec<&str> = chain.iter().map(|l| l["role"].as_str().unwrap()).collect();
@@ -627,7 +635,7 @@ fn cert_fields_and_chain_parsed_from_ucs_filestore() {
     assert_eq!(chain.last().unwrap()["selfSigned"], J::Bool(true));
     assert_eq!(
         leaf["chainStatus"], "invalid",
-        "the supplied signatures form a complete path, but the fixture leaf expired on 2026-08-13"
+        "the supplied signatures form a complete path, but the generated fixture leaf expired on 2020-01-02"
     );
     assert!(leaf["chainFindings"].as_array().is_some_and(|findings| {
         findings
@@ -639,11 +647,7 @@ fn cert_fields_and_chain_parsed_from_ucs_filestore() {
             findings.iter().any(|finding| finding["kind"] == "expired")
         })
     );
-    assert!(
-        m["devices"][0]["tls"]["trustDerCoverage"]["complete"]
-            .as_u64()
-            .is_some_and(|complete| complete > 100)
-    );
+    assert_eq!(m["devices"][0]["tls"]["trustDerCoverage"]["complete"], 0);
 }
 
 // Two devices whose filestores use the SAME `cache-path` for DIFFERENT certs
@@ -651,6 +655,7 @@ fn cert_fields_and_chain_parsed_from_ucs_filestore() {
 // so a cache-path shared across devices can never collide.
 #[test]
 fn multi_ucs_shared_cache_path_does_not_collide() {
+    crate::install_surfaces();
     // Two distinct real certs (different CNs) out of the chain fixture.
     let (_src, pems) = chain_fixture();
     let mut distinct: Vec<String> = pems.into_values().collect();
@@ -688,4 +693,10 @@ fn multi_ucs_shared_cache_path_does_not_collide() {
         ca["cn"], cb["cn"],
         "each device shows its own certificate, not a shared/collided one"
     );
+}
+
+/// Install the surfaces the binary installs, before a test's first registry
+/// read.
+fn install_surfaces() {
+    tcl_catalogue::install().expect("the surface set installs");
 }

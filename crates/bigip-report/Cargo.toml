@@ -22,15 +22,19 @@ f5q-query = { path = "../../.deps/f5q-rs/crates/f5q-query", default-features = f
 # module, so the certificate inventory reads `sys file ssl-cert` objects from
 # the parsed model directly (the same parser the engine uses).
 bigip-conf = { path = "../../.deps/bigip-conf-rs/crates/bigip-conf" }
-tcl-sslictcl = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
+tcl-bigip-schema = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
+tcl-catalogue = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
+tcl-irules = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
+tcl-unit = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
+tcl-sslictcl = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
 # The real Tcl tokeniser + its HTML highlighter, for the iRule source view.
-tcl-lexer = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1", features = ["html"] }
+tcl-lexer = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c", features = ["html"] }
 # IR-based control-flow diagram → Mermaid, for the iRule flowchart.
-tcl-diagram = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
-tcl-compiler = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
-tcl-registry = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
+tcl-diagram = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
+tcl-binding = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
+tcl-registry = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
 # The resolved iRules profile the head-identity scan is threaded with.
-tcl-dialect = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
+tcl-dialect = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
 # F5 master-key (`f5mku`) secret decryption. `default-features = false` drops
 # the `rand`/getrandom salt path (only `encrypt` needs it), keeping the wasm
 # build entropy-free — a report only ever *decrypts*.
@@ -58,7 +62,7 @@ pulldown-cmark = { version = "0.13", default-features = false, features = ["html
 jiff = { version = "1", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-tcl-lsp-core = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
+tcl-ide-diagnostics = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
 minijinja = { version = "3", default-features = false, features = ["builtins", "macros", "loop_controls", "serde", "json"] }
 # UCS extraction (plain / OpenPGP) for the native CLI: read a `.ucs` off disk,
 # flatten it to SCF, and pull the certificate filestore + forensic file
