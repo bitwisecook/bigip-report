@@ -1,8 +1,7 @@
 name: Deploy the BIG-IP report demo
 
+# GitHub Pages must be on in the settings of the repository.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
