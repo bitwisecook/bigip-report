@@ -4,6 +4,8 @@ Generate a self-contained HTML report from BIG-IP configurations and archives.
 The Rust renderer, Python CLI, shared TypeScript front end, in-report query
 console, and in-browser report generator are maintained here.
 
+[Try the browser generator or view the example report](https://bitwisecook.github.io/bigip-report/).
+
 ## Install
 
 On Linux (x86_64) and macOS (arm64), install the `bigip-report-gen` command from
