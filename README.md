@@ -67,8 +67,9 @@ make assets
 cargo run --locked -p bigip-report --features cli -- input.ucs -o report.html
 ```
 
-`make setup` fetches the published Tcl and F5Q tags. The F5Q tag pins the
-configuration libraries and the standalone [archive reader](https://github.com/bitwisecook/bigip-archive-rs) used by every report target.
+`make setup` fetches the revisions in this repository's `.rev` files.
+F5Q and the report share the same local checkouts of the configuration libraries
+and the [archive reader](https://github.com/bitwisecook/bigip-archive-rs).
 
 | Directory | Purpose |
 | --- | --- |
