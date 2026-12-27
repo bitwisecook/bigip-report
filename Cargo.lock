@@ -528,6 +528,7 @@ dependencies = [
  "bigip-archive",
  "bigip-archive-input",
  "bigip-conf",
+ "bigip-conf-tree",
  "bigip-estate",
  "bigip-f5mku",
  "f5q-fixture",

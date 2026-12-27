@@ -86,8 +86,6 @@ pub fn extract_cert_files(
     use std::collections::BTreeMap;
 
     use bigip_archive::read_ucs_member;
-    use bigip_conf::model::ModelObject;
-    use bigip_conf::parser::driver::parse_bigip_conf;
 
     let is_ucs_ext = std::path::Path::new(name)
         .extension()
@@ -99,25 +97,8 @@ pub fn extract_cert_files(
 
     let provider = || archive_passphrase(passphrase);
 
-    let config = parse_bigip_conf(scf, "Common");
     let mut map: BTreeMap<String, String> = BTreeMap::new();
-    for placed in &config.objects {
-        let (cache_path, source_path) = match &placed.object {
-            ModelObject::SysFileSslCert(file) => (&file.cache_path, &file.source_path),
-            ModelObject::SysFileSslKey(file) => (&file.cache_path, &file.source_path),
-            _ => continue,
-        };
-        let member = if cache_path.is_empty() {
-            source_path
-                .strip_prefix("file://")
-                .unwrap_or(source_path)
-                .to_owned()
-        } else {
-            cache_path.clone()
-        };
-        if member.is_empty() || map.contains_key(&member) {
-            continue;
-        }
+    for member in bigip_report::certificate_file_members(scf, true) {
         if let Ok(pem) = read_ucs_member(bytes, &member, &provider, name) {
             map.insert(member, String::from_utf8_lossy(&pem).into_owned());
         }

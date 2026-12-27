@@ -73,8 +73,12 @@ cargo run --locked -p bigip-report --features cli -- input.ucs -o report.html
 ```
 
 `make setup` fetches the revisions in this repository's `.rev` files.
-F5Q and the report share the same local checkouts of the configuration libraries
+F5Q and the report share [the typed configuration tree](https://github.com/bitwisecook/bigip-conf-tree-rs)
 and the [archive reader](https://github.com/bitwisecook/bigip-archive-rs).
+The report uses the [SDK estate](https://github.com/bitwisecook/bigip-control-rs)
+for device and service topology. It uses one F5Q read-only session per source
+for inventory and references. In the topology drawer, open **Configuration
+field states** to see fields that are defaulted, unread, absent or unset.
 
 | Directory | Purpose |
 | --- | --- |

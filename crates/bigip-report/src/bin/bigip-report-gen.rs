@@ -25,8 +25,6 @@ use bigip_archive::{
     MemberScope, is_pgp_bytes, is_ucs_bytes, list_ucs_members, read_ucs_member, ucs_archive_to_scf,
 };
 use bigip_archive_input::{PassphraseOptions, resolve_passphrase};
-use bigip_conf::model::ModelObject;
-use bigip_conf::parser::driver::parse_bigip_conf;
 use bigip_conf::vex::{self, Coverage, Rules};
 use bigip_report::{
     Estate, LiveDevice, RenderOptions, Source, VexOptions, build_estate_report,
@@ -350,24 +348,10 @@ fn extract_cert_pems(
     label: &str,
     provider: &impl Fn() -> Result<String, bigip_archive::UcsError>,
 ) -> HashMap<String, String> {
-    let config = parse_bigip_conf(scf, "Common");
-    let mut map: HashMap<String, String> = HashMap::new();
-    for placed in &config.objects {
-        if let ModelObject::SysFileSslCert(c) = &placed.object {
-            let member = if c.cache_path.is_empty() {
-                c.source_path
-                    .strip_prefix("file://")
-                    .unwrap_or(&c.source_path)
-                    .to_string()
-            } else {
-                c.cache_path.clone()
-            };
-            if member.is_empty() || map.contains_key(&member) {
-                continue;
-            }
-            if let Ok(pem) = read_ucs_member(raw, &member, provider, label) {
-                map.insert(member, String::from_utf8_lossy(&pem).into_owned());
-            }
+    let mut map = HashMap::new();
+    for member in bigip_report::certificate_file_members(scf, false) {
+        if let Ok(pem) = read_ucs_member(raw, &member, provider, label) {
+            map.insert(member, String::from_utf8_lossy(&pem).into_owned());
         }
     }
     map

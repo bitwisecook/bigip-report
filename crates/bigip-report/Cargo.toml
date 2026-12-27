@@ -19,10 +19,9 @@ bigip-estate = { path = "../../.deps/bigip-control-rs/crates/estate" }
 # `x509` surface (pure Rust: x509-parser + sha2, no socket/TLS) is on so the
 # certs tab can parse certificate files read out of a UCS filestore.
 f5q-query = { path = "../../.deps/f5q-rs/crates/f5q-query", default-features = false, features = ["x509"] }
-# The BIG-IP object model + parser. The query DSL only projects the `ltm`
-# module, so the certificate inventory reads `sys file ssl-cert` objects from
-# the parsed model directly (the same parser the engine uses).
+# Configuration analysis and the shared typed object tree.
 bigip-conf = { path = "../../.deps/bigip-conf-rs/crates/bigip-conf" }
+bigip-conf-tree = { path = "../../.deps/bigip-conf-tree-rs/crates/bigip-conf-tree" }
 tcl-sslictcl = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1-traffic-map" }
 # The real Tcl tokeniser + its HTML highlighter, for the iRule source view.
 tcl-lexer = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1-traffic-map", features = ["html"] }

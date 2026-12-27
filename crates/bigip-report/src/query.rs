@@ -18,11 +18,12 @@
 
 use std::collections::{HashMap, HashSet};
 
+use f5q_query::facts::FieldStatus;
 use f5q_query::objects::Supplied;
 use f5q_query::projection::projected;
 use f5q_query::supplied::is_supplied;
 use f5q_query::value::Value;
-use f5q_query::{QueryOptions, run_query};
+use f5q_query::{QueryOptions, ReadOnlySession};
 use serde_json::{Map, Value as J};
 
 /// A loaded config source: `(uri, scf_text)`.
@@ -131,27 +132,26 @@ pub(crate) fn value_to_json(value: &Value) -> J {
     }
 }
 
-/// Run a read-only `f5-query` expression against `sources`, returning a flat
-/// list of result values (top-level streams flattened) as `serde_json::Value`.
-///
-/// Mirrors `f5report._engine::query` (default, non-`per_file` path). A mutating
-/// expression is rejected — a report never rewrites its input.
-pub(crate) fn query(
-    expr: &str,
-    sources: &[Source],
-    opts: &QueryOptions,
-) -> Result<Vec<J>, ReportError> {
-    let result = run_query(expr, sources, opts).map_err(|e| ReportError(e.to_string()))?;
-    if result.has_mutation {
-        return Err(ReportError(
-            "mutating queries are not supported by the report engine (read-only)".into(),
-        ));
-    }
-    let mut out = Vec::new();
-    for (_uri, values) in &result.values_per_file {
-        for v in values {
-            out.push(value_to_json(v));
-        }
-    }
-    Ok(out)
+/// Run an expression over the report's shared, read-only source session.
+pub(crate) fn query(session: &ReadOnlySession, expr: &str) -> Result<Vec<J>, ReportError> {
+    let rows = session
+        .query(expr)
+        .map_err(|error| ReportError(error.to_string()))?;
+    Ok(rows
+        .iter()
+        .flat_map(|(_, values)| values)
+        .map(|value| {
+            let mut json = value_to_json(value);
+            if let (Value::ObjectRef(object), J::Object(fields)) = (value, &mut json) {
+                let states = object
+                    .statuses
+                    .iter()
+                    .filter(|(_, state)| **state != FieldStatus::Stated)
+                    .map(|(field, state)| (field.clone(), J::String(state.as_str().into())))
+                    .collect();
+                fields.insert("fieldStates".into(), J::Object(states));
+            }
+            json
+        })
+        .collect())
 }

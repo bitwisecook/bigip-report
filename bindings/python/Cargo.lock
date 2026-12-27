@@ -393,6 +393,7 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "bigip-conf",
+ "bigip-conf-tree",
  "bigip-estate",
  "bigip-f5mku",
  "f5q-query",
@@ -423,6 +424,7 @@ dependencies = [
  "bigip-archive",
  "bigip-archive-input",
  "bigip-conf",
+ "bigip-conf-tree",
  "bigip-f5mku",
  "bigip-report",
  "f5q-query",

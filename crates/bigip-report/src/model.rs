@@ -21,7 +21,7 @@ use tcl_registry::events::EventRegistry;
 use tcl_registry::profile_defaults::{BigipVersion, profile_field_defaults};
 
 use crate::jutil::{barr, bbool, bstr, sarr, truthy};
-use f5q_query::QueryOptions;
+use f5q_query::{QueryOptions, ReadOnlySession};
 
 use crate::query::{Estate, LiveDevice, Source, query};
 use crate::render::RenderOptions;
@@ -415,11 +415,19 @@ fn py_str(v: &J) -> String {
 }
 
 /// Unwrap engine `ObjectRef` dicts (`{kind, full-path, fields}`) to `fields`.
-fn fields_of(rows: Vec<J>) -> Vec<Map<String, J>> {
+fn fields_of(rows: Vec<J>, observations: &mut Vec<J>) -> Vec<Map<String, J>> {
     rows.into_iter()
         .filter_map(|r| match r {
             J::Object(mut m) if m.contains_key("fields") => match m.remove("fields") {
-                Some(J::Object(f)) => Some(f),
+                Some(J::Object(f)) => {
+                    if m.get("fieldStates")
+                        .and_then(J::as_object)
+                        .is_some_and(|states| !states.is_empty())
+                    {
+                        observations.push(J::Object(m));
+                    }
+                    Some(f)
+                }
                 _ => None,
             },
             _ => None,
@@ -609,10 +617,10 @@ fn clean_arr(m: &Map<String, J>, key: &str) -> Vec<J> {
 
 /// Map every object's full-path to the full-paths that reference it (the
 /// engine's `referenced_by` graph builtin, surfaced verbatim).
-fn refmap(sources: &[Source], opts: &QueryOptions, container: &str) -> HashMap<String, Vec<J>> {
+fn refmap(session: &ReadOnlySession, container: &str) -> HashMap<String, Vec<J>> {
     let expr = format!("{container}[] | {{p: .\"full-path\", by: referenced_by(.)}}");
     let mut out: HashMap<String, Vec<J>> = HashMap::new();
-    let rows = match query(&expr, sources, opts) {
+    let rows = match query(session, &expr) {
         Ok(r) => r,
         Err(_) => return out,
     };
@@ -1753,10 +1761,14 @@ fn collect_device(
         ..estate.options(&sources)
     };
 
-    // One reference-graph walk per referable container, up front.
+    let session = ReadOnlySession::new(&sources, opts)
+        .expect("report source options have no side inputs or merge");
+    let mut field_observations = Map::new();
+
+    // All reference walks and inventory queries share the source's graph.
     let refmaps: HashMap<&str, HashMap<String, Vec<J>>> = REFERABLE
         .iter()
-        .map(|name| (*name, refmap(&sources, &opts, container_path(name))))
+        .map(|name| (*name, refmap(&session, container_path(name))))
         .collect();
 
     let empty_refmap: HashMap<String, Vec<J>> = HashMap::new();
@@ -1786,7 +1798,12 @@ fn collect_device(
     device.insert("gtmRules".into(), collect_gtm_rules(source));
 
     for (key, container) in CONTAINERS {
-        let rows = fields_of(query(&format!("{container}[]"), &sources, &opts).unwrap_or_default());
+        let mut observed = Vec::new();
+        let rows = fields_of(
+            query(&session, &format!("{container}[]")).unwrap_or_default(),
+            &mut observed,
+        );
+        field_observations.insert((*key).into(), J::Array(observed));
         let used = refmaps.get(key).unwrap_or(&empty_refmap);
         let shaped: Vec<J> = match *key {
             "virtuals" => rows.iter().map(shape_virtual).collect(),
@@ -1823,7 +1840,12 @@ fn collect_device(
     // linker (a GTM server's virtual-server destinations point at LTM virtuals).
     let gtm_used: HashMap<String, Vec<J>> = HashMap::new();
     for (key, container) in GTM_CONTAINERS {
-        let rows = fields_of(query(&format!("{container}[]"), &sources, &opts).unwrap_or_default());
+        let mut observed = Vec::new();
+        let rows = fields_of(
+            query(&session, &format!("{container}[]")).unwrap_or_default(),
+            &mut observed,
+        );
+        field_observations.insert((*key).into(), J::Array(observed));
         let shaped: Vec<J> = match *key {
             "gtmWideips" => rows
                 .iter()
@@ -1843,7 +1865,12 @@ fn collect_device(
 
     // AFM firewall + NAT inventory (the security posture view).
     for (key, container) in SECURITY_CONTAINERS {
-        let rows = fields_of(query(&format!("{container}[]"), &sources, &opts).unwrap_or_default());
+        let mut observed = Vec::new();
+        let rows = fields_of(
+            query(&session, &format!("{container}[]")).unwrap_or_default(),
+            &mut observed,
+        );
+        field_observations.insert((*key).into(), J::Array(observed));
         let shaped: Vec<J> = match *key {
             "firewallPolicies" => rows.iter().map(shape_fw_policy).collect(),
             "firewallRuleLists" => rows.iter().map(shape_fw_rule_list).collect(),
@@ -1857,6 +1884,8 @@ fn collect_device(
         };
         device.insert((*key).into(), J::Array(shaped));
     }
+
+    device.insert("fieldObservations".into(), J::Object(field_observations));
 
     // Order each virtual's attached-profile list into protocol-stack order
     // now that both the virtuals and the typed profile inventory exist.

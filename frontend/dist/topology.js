@@ -1475,6 +1475,20 @@ nat-map     -file nat.csv           ;# source,dest[,source_cidr,dest_cidr]
         var refs = ruleRefs(ix, oid);
         if (refs) parts.push("<h4>References</h4>" + refs);
       }
+      var collection = TYPE_PANEL[n.type] || { persist: "persistence", policy: "policies", snat: "snatpools" }[n.type];
+      var observed = ((ix.d.fieldObservations || {})[collection] || []).filter(function(row) {
+        return row["full-path"] === n.fullPath;
+      });
+      if (observed.length) {
+        var stateLabels = { absent: "Absent from source", unknown: "Unread", default: "Defaulted", unset: "Unset", unstructured: "Unstructured" };
+        parts.push('<details class="drawer-field-states"><summary>Configuration field states</summary>' + observed.map(function(row) {
+          var fields = Object.keys(row.fieldStates).sort().map(function(field) {
+            var state = row.fieldStates[field];
+            return '<dt class="mono">' + esc(field) + "</dt><dd>" + esc(stateLabels[state] || state) + "</dd>";
+          }).join("");
+          return "<h4>" + esc(row.kind) + "</h4><dl>" + fields + "</dl>";
+        }).join("") + "</details>");
+      }
       parts.push('<h4>Neighbourhood</h4><div class="diag-host drawer-diag"></div>');
       if (n.type === "vs") parts.push('<h4>Processing flow</h4><div class="diag-host flow-diag"></div>');
       var src = sourceHtml(ix, n);

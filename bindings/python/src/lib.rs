@@ -26,8 +26,9 @@ use pyo3::types::{PyDict, PyList, PyString, PyTuple};
 
 use bigip_archive::{is_pgp_bytes, is_ucs_bytes, read_ucs_member, ucs_archive_to_scf};
 use bigip_archive_input::{PassphraseOptions, resolve_passphrase};
+use f5q_query::facts::FieldStatus;
 use f5q_query::value::Value;
-use f5q_query::{InputSpec, QueryOptions, SideInput, run_query};
+use f5q_query::{InputSpec, QueryOptions, ReadOnlySession, SideInput, run_query};
 
 create_exception!(
     _engine,
@@ -206,6 +207,39 @@ fn query(
     Ok(out.into_any().unbind())
 }
 
+/// Evaluate the report's queries against one immutable object graph per source.
+#[pyfunction]
+fn report_queries(sources: &Bound<'_, PyAny>, expressions: Vec<String>) -> PyResult<Py<PyDict>> {
+    let py = sources.py();
+    let sources = coerce_sources(sources)?;
+    let session = ReadOnlySession::new(&sources, QueryOptions::default())
+        .map_err(|error| QueryError::new_err(error.to_string()))?;
+    let results = PyDict::new(py);
+    for expression in expressions {
+        let values = session
+            .query(&expression)
+            .map_err(|error| QueryError::new_err(error.to_string()))?;
+        let rows = PyList::empty(py);
+        for value in values.iter().flat_map(|(_, rows)| rows) {
+            let row = value_to_py(py, value)?;
+            if let Value::ObjectRef(object) = value {
+                let states = PyDict::new(py);
+                for (field, state) in &object.statuses {
+                    if *state != FieldStatus::Stated {
+                        states.set_item(field, state.as_str())?;
+                    }
+                }
+                row.bind(py)
+                    .cast::<PyDict>()?
+                    .set_item("fieldStates", states)?;
+            }
+            rows.append(row)?;
+        }
+        results.set_item(expression, rows)?;
+    }
+    Ok(results.unbind())
+}
+
 /// Resolve a single path to `(uri, text)`, extracting a UCS when needed.
 fn read_one(
     path: &str,
@@ -318,9 +352,9 @@ fn sys_file_ssl_certs_x509(
     sources: &Bound<'_, PyAny>,
     passphrase: Option<String>,
 ) -> PyResult<String> {
-    use bigip_conf::canonical::Canon;
-    use bigip_conf::model::ModelObject;
-    use bigip_conf::parser::driver::parse_bigip_conf;
+    use bigip_conf_tree::canonical::Canon;
+    use bigip_conf_tree::model::ModelObject;
+    use bigip_conf_tree::parser::driver::parse_bigip_conf;
 
     let sources = coerce_sources(sources)?;
     let mut out: Vec<serde_json::Value> = Vec::new();
@@ -409,9 +443,9 @@ enum SysFileKind {
 }
 
 fn collect_sys_file_objects(sources: &Bound<'_, PyAny>, kind: SysFileKind) -> PyResult<String> {
-    use bigip_conf::canonical::Canon;
-    use bigip_conf::model::ModelObject;
-    use bigip_conf::parser::driver::parse_bigip_conf;
+    use bigip_conf_tree::canonical::Canon;
+    use bigip_conf_tree::model::ModelObject;
+    use bigip_conf_tree::parser::driver::parse_bigip_conf;
 
     let sources = coerce_sources(sources)?;
     let mut out: Vec<serde_json::Value> = Vec::new();
@@ -698,6 +732,7 @@ fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__git_describe__", bigip_report::GIT_DESCRIBE)?;
     m.add("QueryError", m.py().get_type::<QueryError>())?;
     m.add_function(wrap_pyfunction!(query, m)?)?;
+    m.add_function(wrap_pyfunction!(report_queries, m)?)?;
     m.add_function(wrap_pyfunction!(load_paths, m)?)?;
     m.add_function(wrap_pyfunction!(ucs_to_scf, m)?)?;
     m.add_function(wrap_pyfunction!(sys_file_ssl_certs, m)?)?;

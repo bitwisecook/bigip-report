@@ -55,6 +55,34 @@ fn certs() -> Vec<J> {
 }
 
 #[test]
+fn shared_tree_selects_certificate_archive_members() {
+    let scf = r#"
+        sys file ssl-cert /Common/example.crt {
+            cache-path /config/filestore/example.crt
+            source-path file:///config/ssl/ssl.crt/example.crt
+        }
+        sys file ssl-key /Common/example.key {
+            source-path file:///config/ssl/ssl.key/example.key
+        }
+    "#;
+    assert_eq!(
+        bigip_report::certificate_file_members(scf, false)
+            .into_iter()
+            .collect::<Vec<_>>(),
+        ["/config/filestore/example.crt"]
+    );
+    assert_eq!(
+        bigip_report::certificate_file_members(scf, true)
+            .into_iter()
+            .collect::<Vec<_>>(),
+        [
+            "/config/filestore/example.crt",
+            "/config/ssl/ssl.key/example.key"
+        ]
+    );
+}
+
+#[test]
 fn cert_projected_with_expiry_and_crossref() {
     let certs = certs();
     assert_eq!(certs.len(), 1, "one ssl-cert projected, got {certs:?}");
@@ -565,8 +593,8 @@ const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/report")
 /// ssl-cert` cache-path member back out of the archive.
 fn chain_fixture() -> (Source, std::collections::HashMap<String, String>) {
     use bigip_archive::{read_ucs_member, ucs_to_scf};
-    use bigip_conf::model::ModelObject;
-    use bigip_conf::parser::driver::parse_bigip_conf;
+    use bigip_conf_tree::model::ModelObject;
+    use bigip_conf_tree::parser::driver::parse_bigip_conf;
 
     let path = format!("{DATA}/certs-chain.ucs");
     let raw = std::fs::read(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
