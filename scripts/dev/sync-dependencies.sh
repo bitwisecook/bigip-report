@@ -49,6 +49,7 @@ fetch_pinned_dependency() (
     fi
 )
 
-fetch_pinned_dependency tcl-lsp
-fetch_pinned_dependency f5q-rs
-bash "$root/.deps/f5q-rs/scripts/dev/sync-bigip-dependencies.sh"
+# F5Q resolves the BIG-IP libraries from sibling checkouts in .deps.
+for name in tcl-lsp f5q-rs bigip-conf-rs bigip-control-rs bigip-conf-tree-rs bigip-archive-rs; do
+    fetch_pinned_dependency "$name"
+done

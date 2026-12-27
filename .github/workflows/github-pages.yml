@@ -2,6 +2,8 @@ name: Deploy the BIG-IP report demo
 
 # GitHub Pages must be on in the settings of the repository.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -33,9 +35,11 @@ jobs:
           npm install -g corepack
           corepack enable npm
           make assets
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: wasm-bindgen-cli@0.2.130
       - name: Build the browser generator
         run: |
-          cargo install wasm-bindgen-cli --version 0.2.130 --locked
           make -C .deps/tcl-lsp ensure-rust-deps
           make browser
       - name: Create and verify the demo site
