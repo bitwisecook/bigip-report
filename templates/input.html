@@ -48,7 +48,7 @@ __STYLES__
 
     <details class="arch-adv" id="archAdv" style="display:none">
       <summary>Architecture — how these devices relate <span class="hint" style="font-weight:400">(optional)</span></summary>
-      <p class="sub" style="margin:.5rem 0">Give each file a <b>role</b> and <b>tier</b> above to describe the topology — e.g. a GTM at tier 0 in front of an LTM tier 1 in front of an LTM tier 2. Inter-device links are auto-detected from address overlap (a pool member or GTM server address that another device serves), and drawn in the report's Architecture view. To declare links explicitly, define network zones, DNS zones or NAT/service maps, or override the auto result, write a small <b>Tcl manifest</b> below — it wins over the per-file choices, and is remembered in this browser.</p>
+      <p class="sub" style="margin:.5rem 0">Paste the same estate definition that you use with the BIG-IP SDK. Start it with <code>estate NAME</code>. Use it to declare devices, tiers, links and service providers. The report can still infer links from matching addresses. Existing report manifests also work.</p>
       <textarea id="manifest" rows="7" spellcheck="false" placeholder='# a small Tcl script — one command per device / link / zone
 device gtm.ucs  -role gtm -tier 0 -label "DNS Edge"
 device edge.ucs -role ltm -tier 1
