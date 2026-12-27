@@ -107,3 +107,30 @@ fn an_estate_of_devices_and_an_archive_is_one_report() {
     assert!(page.contains("ipam.example.test"));
     assert!(!page.contains(&format!("{USER}:{PASSWORD}")));
 }
+
+#[test]
+fn a_report_manifest_uses_the_canonical_estate_for_saved_sources() {
+    let scratch = Scratch::new("canonical-manifest");
+    let source = scratch.write("checkout blue.scf", CHECKOUT.as_bytes());
+    let manifest = scratch.write(
+        "estate.tcl",
+        b"estate shops\n\
+        device edge -title {Shop edge} -tier 3 -labels {report-source {checkout blue.scf}}\n\
+        provider plan -kind ipam -endpoint ipam.example.test -used-by {edge}\n",
+    );
+    let output = generate(&scratch, &["--json", "--manifest", &manifest, &source]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let model: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(model["architecture"]["devices"][0]["label"], "Shop edge");
+    assert_eq!(model["architecture"]["devices"][0]["tier"], 3);
+    assert_eq!(model["architecture"]["providers"][0]["name"], "plan");
+
+    let invalid = scratch.write("invalid.tcl", b"estate shops\nprovider plan -kind ipam\n");
+    let rejected = generate(&scratch, &["--json", "--manifest", &invalid, &source]);
+    assert_eq!(rejected.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("needs -site, -on or -endpoint"));
+}

@@ -1,193 +1,261 @@
-// tcl-lsp — a language server and toolchain for Tcl
+// Copyright (C) 2026 James Deucker (bitwisecook) <https://github.com/bitwisecook>
 // SPDX-License-Identifier: MIT
-//
-// The in-report architecture / topology editor. Lets the reader adjust the
-// estate topology (device roles/tiers/links, network zones, DNS zones, enrichment
-// maps) via the manifest DSL, re-run detection live (through the embedded engine
-// wasm when the query console is present), re-render the diagram, and persist the
-// manifest per-report in localStorage (keyed by the report's UUID). The manifest
-// can be exported as a `.tcl` to regenerate a pinned report.
 
-import { DSL_GUIDE } from "./guide";
+import { DSL_GUIDE, estateWord } from "./guide";
 
 interface Architecture {
-  /** `{nodes, edges}` graph JSON for the elkjs renderer. */
   graph?: string;
-  deviceCount?: number;
+  manifestError?: string;
+  devices?: { label: string; role: string; tier: number }[];
+  links?: { fromLabel: string; toLabel: string; label?: string }[];
+  providers?: {
+    name: string;
+    kind: string;
+    site?: string;
+    endpoint?: string;
+    on?: string[];
+    usedBy?: string[];
+  }[];
+  zones?: { name: string; cidrs: string[] }[];
+  interfaces?: { device: string; name: string; zone?: string; address?: string }[];
+  dnsZones?: { name: string; zone?: string; file?: string }[];
+  maps?: {
+    cidrNames?: { cidr: string; label: string }[];
+    serviceMap?: string;
+    natMap?: string;
+  };
 }
+
 interface Model {
-  devices?: unknown[];
+  devices?: { name?: string }[];
   architecture?: Architecture;
 }
 
-interface WasmNs {
+interface Engine {
   (bytes: Uint8Array): Promise<unknown>;
-  build_architecture?(devicesJson: string, manifest: string): string;
-}
-interface ElkGraphNs {
-  render(host: HTMLElement, model: unknown, opts?: unknown): Promise<void>;
+  build_architecture(devices: string, estate: string): string;
 }
 
-function win() {
-  return window as unknown as { wasm_bindgen?: WasmNs; ElkGraph?: ElkGraphNs };
-}
+// wasm-bindgen's no-modules glue declares a global lexical binding.
+// A failed script can leave the binding in the temporal dead zone.
+declare const wasm_bindgen: Engine | undefined;
 
-function readModel(): Model | null {
-  const el = document.getElementById("f5-model");
-  if (!el || !el.textContent) return null;
+const runtime = window as Window & {
+  __f5qReady?: Promise<unknown>;
+  ElkGraph?: { render(host: HTMLElement, graph: unknown, opts: unknown): Promise<void> };
+};
+
+function embeddedEngine(): Engine | undefined {
   try {
-    return JSON.parse(el.textContent) as Model;
+    return typeof wasm_bindgen === "function" &&
+      typeof wasm_bindgen.build_architecture === "function"
+      ? wasm_bindgen
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function table(
+  title: string,
+  columns: string[],
+  rows: (string | number | undefined)[][],
+): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "tablewrap";
+  const table = document.createElement("table");
+  table.className = "grid";
+  table.createCaption().textContent = title;
+  const header = table.createTHead().insertRow();
+  for (const column of columns) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = column;
+    header.append(th);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    for (const value of row) tr.insertCell().textContent = String(value ?? "—") || "—";
+  }
+  box.append(table);
+  return box;
+}
+
+function previewTables(architecture: Architecture): HTMLElement[] {
+  const tables: HTMLElement[] = [];
+  const add = (title: string, columns: string[], rows?: (string | number | undefined)[][]) => {
+    if (rows?.length) tables.push(table(title, columns, rows));
+  };
+  add("Devices", ["Device", "Role", "Tier"], architecture.devices?.map(d => [d.label, d.role, d.tier]));
+  add("Links", ["From", "To", "Title"], architecture.links?.map(l => [l.fromLabel, l.toLabel, l.label]));
+  add("Service providers", ["Provider", "Kind", "Site", "Hosted on", "Endpoint", "Used by"],
+    architecture.providers?.map(p => [p.name, p.kind, p.site, p.on?.join(", "), p.endpoint, p.usedBy?.join(", ")]));
+  add("Network zones", ["Zone", "Networks"], architecture.zones?.map(z => [z.name, z.cidrs.join(", ")]));
+  add("Interfaces", ["Device", "Interface", "Zone", "Address"],
+    architecture.interfaces?.map(i => [i.device, i.name, i.zone, i.address]));
+  add("DNS zones", ["Zone", "Network zone", "Input file"], architecture.dnsZones?.map(z => [z.name, z.zone, z.file]));
+  add("Network names", ["Network", "Name"], architecture.maps?.cidrNames?.map(c => [c.cidr, c.label]));
+  add("Enrichment input files", ["Map", "File"], [
+    ["Service", architecture.maps?.serviceMap],
+    ["NAT", architecture.maps?.natMap],
+  ].filter(([, file]) => file));
+  return tables;
+}
+
+function storageKey(input: string): string {
+  const id = document.documentElement.getAttribute("data-report-id")?.trim();
+  if (id) return `f5arch:${id}`;
+  // Native reports can omit an explicit ID. Use the embedded model to keep
+  // unrelated reports on the same origin from sharing one saved definition.
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) hash = Math.imul(hash ^ input.charCodeAt(i), 16777619);
+  return `f5arch:model:${input.length}:${(hash >>> 0).toString(16)}`;
+}
+
+function savedDefinition(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-function reportId(): string {
-  const id = document.documentElement.getAttribute("data-report-id");
-  return id && id.trim() ? id.trim() : "default";
-}
-
-function b64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64.trim());
-  const u = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-  return u;
-}
-
-let wasmReady: Promise<void> | null = null;
-function initWasm(): Promise<void> | null {
-  const w = win();
-  const payload = document.getElementById("f5-wasm");
-  if (typeof w.wasm_bindgen !== "function" || !payload || !payload.textContent) return null;
-  if (!wasmReady) {
-    wasmReady = Promise.resolve(w.wasm_bindgen(b64ToBytes(payload.textContent))).then(() => undefined);
+function save(key: string, text?: string): void {
+  try {
+    if (text === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, text);
+  } catch {
+    // The preview also works when browser storage is unavailable.
   }
-  return wasmReady;
 }
 
 export function initArchEditor(): void {
-  const model = readModel();
-  if (!model || !model.architecture) return;
-  // Attach near the architecture diagram when present (Rust report), else above
-  // the manual panel (present in both generators), else before the first device.
-  const anchor =
-    document.getElementById("archDiagram") ||
-    document.querySelector<HTMLElement>(".f5q-manual") ||
-    document.querySelector<HTMLElement>(".device");
+  // The topology script precedes the embedded query engine in the HTML.
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initArchEditor, { once: true });
+    return;
+  }
+  const input = document.getElementById("f5-model")?.textContent;
+  if (!input) return;
+  let model: Model;
+  try {
+    model = JSON.parse(input) as Model;
+  } catch {
+    return;
+  }
+  if (!model.architecture) return;
+  const architecture = document.getElementById("architecture");
+  const anchor = architecture ?? document.querySelector(".device, .f5q-manual");
   if (!anchor) return;
-  const insertAfter = anchor.id === "archDiagram";
 
-  const key = `f5arch:${reportId()}`;
-  const saved = safeGet(key);
-
+  const key = storageKey(input);
+  const saved = savedDefinition(key);
+  const starter = ["estate report", ...(model.devices ?? []).flatMap(device =>
+    device.name ? [`device ${estateWord(device.name)}`] : []
+  )].join("\n") + "\n";
   const section = document.createElement("details");
   section.className = "arch-editor";
   section.innerHTML = `
-    <summary>✏️ Edit architecture &amp; topology (DSL)</summary>
-    <p class="arch-editor-hint">Describe the estate — device roles/tiers, links, network zones,
-      DNS zones and enrichment maps — in the manifest DSL. <b>Apply</b> re-runs detection and
-      redraws the diagram (needs the query console); <b>Export</b> saves a <code>.tcl</code> you can
-      feed back into the generator to pin it. Saved per report in this browser.</p>
-    <textarea class="arch-editor-ta" spellcheck="false" rows="12"></textarea>
+    <summary>Edit estate architecture</summary>
+    <p class="arch-editor-hint">Use the BIG-IP Control estate DSL. Apply updates the preview.
+      Export saves the definition for the report generator.</p>
+    <textarea class="arch-editor-ta" aria-label="Estate definition" spellcheck="false" rows="12"></textarea>
     <div class="arch-editor-actions">
       <button type="button" class="arch-apply">Apply</button>
-      <button type="button" class="arch-export">Export .tcl ↓</button>
+      <button type="button" class="arch-load">Load .tcl</button>
+      <input type="file" class="arch-file" accept=".tcl,.txt,text/plain" hidden>
+      <button type="button" class="arch-export">Export .tcl</button>
       <button type="button" class="arch-reset">Reset</button>
-      <span class="arch-editor-status"></span>
+      <span class="arch-editor-status" role="status"></span>
     </div>
-    <details class="arch-editor-guide"><summary>DSL reference</summary><pre></pre></details>`;
-  anchor.parentNode?.insertBefore(section, insertAfter ? anchor.nextSibling : anchor);
+    <details class="arch-editor-guide"><summary>Estate DSL example</summary><pre></pre></details>
+    <section class="arch-preview" aria-label="Estate preview" hidden></section>`;
+  anchor.parentNode?.insertBefore(section, architecture ? anchor.nextSibling : anchor);
 
-  const ta = section.querySelector<HTMLTextAreaElement>(".arch-editor-ta")!;
+  const area = section.querySelector<HTMLTextAreaElement>(".arch-editor-ta")!;
   const status = section.querySelector<HTMLElement>(".arch-editor-status")!;
-  ta.value = saved ?? "";
-  ta.placeholder = DSL_GUIDE;
+  const preview = section.querySelector<HTMLElement>(".arch-preview")!;
+  const apply = section.querySelector<HTMLButtonElement>(".arch-apply")!;
+  const reset = section.querySelector<HTMLButtonElement>(".arch-reset")!;
+  const payload = document.getElementById("f5-wasm")?.textContent?.trim();
+  const engine = embeddedEngine();
+  area.value = saved ?? starter;
   section.querySelector<HTMLElement>(".arch-editor-guide pre")!.textContent = DSL_GUIDE;
+  if (!engine || !payload) {
+    apply.disabled = true;
+    status.textContent = "The embedded query engine is required to preview changes.";
+  }
 
-  const setStatus = (m: string) => {
-    status.textContent = m;
-  };
+  reset.addEventListener("click", () => {
+    area.value = starter;
+    preview.hidden = true;
+    preview.replaceChildren();
+    save(key);
+    status.textContent = "Preview reset.";
+  });
 
-  section.querySelector<HTMLButtonElement>(".arch-reset")!.addEventListener("click", () => {
-    ta.value = "";
-    safeSet(key, "");
-    setStatus("cleared");
+  const file = section.querySelector<HTMLInputElement>(".arch-file")!;
+  section.querySelector<HTMLButtonElement>(".arch-load")!.addEventListener("click", () => file.click());
+  file.addEventListener("change", async () => {
+    const source = file.files?.[0];
+    if (!source) return;
+    try {
+      area.value = await source.text();
+      status.textContent = "Definition loaded. Apply to preview it.";
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : String(error);
+    } finally {
+      file.value = "";
+    }
   });
 
   section.querySelector<HTMLButtonElement>(".arch-export")!.addEventListener("click", () => {
-    const text = ta.value.trim();
-    if (!text) {
-      setStatus("nothing to export");
+    const text = area.value.trimEnd();
+    if (!text.trim()) {
+      status.textContent = "Enter an estate definition to export it.";
       return;
     }
     const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "architecture.tcl";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "estate.tcl";
+    document.body.append(link);
+    link.click();
+    link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
-  section.querySelector<HTMLButtonElement>(".arch-apply")!.addEventListener("click", () => {
-    const manifest = ta.value;
-    safeSet(key, manifest);
-    setStatus("saved");
-    void applyManifest(model, manifest, setStatus);
-  });
+  async function applyDefinition(): Promise<void> {
+    if (!engine || !payload) return;
+    const text = area.value;
+    if (!text.trim()) {
+      status.textContent = "Enter an estate definition to preview it.";
+      return;
+    }
+    apply.disabled = reset.disabled = true;
+    try {
+      runtime.__f5qReady ??= engine(Uint8Array.from(atob(payload), b => b.charCodeAt(0)));
+      await runtime.__f5qReady;
+      const result = JSON.parse(engine.build_architecture(JSON.stringify(model.devices ?? []), text)) as Architecture;
+      if (result.manifestError) throw new Error(result.manifestError);
 
-  // A previously-saved manifest re-applies on load so the diagram reflects it.
-  if (saved && saved.trim()) void applyManifest(model, saved, setStatus);
-}
+      const diagram = document.createElement("div");
+      diagram.className = "arch-diagram diag-host";
+      preview.hidden = false;
+      preview.replaceChildren(diagram, ...previewTables(result));
+      if (result.graph && runtime.ElkGraph) {
+        await runtime.ElkGraph.render(diagram, JSON.parse(result.graph), { dir: "RIGHT", svgClass: "elk-report" });
+      }
+      save(key, text);
+      status.textContent = "Estate preview updated.";
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : String(error);
+    } finally {
+      apply.disabled = reset.disabled = false;
+    }
+  }
 
-async function applyManifest(model: Model, manifest: string, setStatus: (m: string) => void): Promise<void> {
-  const w = win();
-  if (typeof w.wasm_bindgen !== "function" || !w.wasm_bindgen.build_architecture) {
-    setStatus("saved — regenerate the report (or open the query console) to redraw");
-    return;
-  }
-  const ready = initWasm();
-  if (!ready) {
-    setStatus("saved — engine unavailable; regenerate to apply");
-    return;
-  }
-  try {
-    await ready;
-    const archJson = w.wasm_bindgen.build_architecture!(JSON.stringify(model.devices ?? []), manifest);
-    const arch = JSON.parse(archJson) as Architecture;
-    model.architecture = arch;
-    await redrawDiagram(arch);
-    setStatus("applied — diagram updated");
-  } catch (e) {
-    setStatus("error: " + (e instanceof Error ? e.message : String(e)));
-  }
-}
-
-async function redrawDiagram(arch: Architecture): Promise<void> {
-  const host = document.getElementById("archDiagram");
-  const elk = win().ElkGraph;
-  if (!host || !arch.graph || !elk) return;
-  let model: unknown;
-  try {
-    model = JSON.parse(arch.graph);
-  } catch {
-    return;
-  }
-  await elk.render(host, model, { dir: "RIGHT", svgClass: "elk-report" });
-}
-
-function safeGet(k: string): string | null {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
-  }
-}
-function safeSet(k: string, v: string): void {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-    /* storage unavailable */
-  }
+  apply.addEventListener("click", () => void applyDefinition());
+  if (saved?.trim()) void applyDefinition();
 }

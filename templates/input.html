@@ -49,14 +49,7 @@ __STYLES__
     <details class="arch-adv" id="archAdv" style="display:none">
       <summary>Architecture — how these devices relate <span class="hint" style="font-weight:400">(optional)</span></summary>
       <p class="sub" style="margin:.5rem 0">Paste the same estate definition that you use with the BIG-IP SDK. Start it with <code>estate NAME</code>. Use it to declare devices, tiers, links and service providers. The report can still infer links from matching addresses. Existing report manifests also work.</p>
-      <textarea id="manifest" rows="7" spellcheck="false" placeholder='# a small Tcl script — one command per device / link / zone
-device gtm.ucs  -role gtm -tier 0 -label "DNS Edge"
-device edge.ucs -role ltm -tier 1
-device core.ucs -role ltm -tier 2
-
-# links are auto-detected; declare extras here
-link gtm.ucs  edge.ucs
-link edge.ucs core.ucs -label internal'></textarea>
+      <textarea id="manifest" rows="7" spellcheck="false" aria-label="Estate definition" placeholder="estate report"></textarea>
       <div class="arch-adv-actions">
         <button type="button" id="manifestFromFiles" class="ghost">Fill from files above</button>
         <button type="button" id="manifestSave" class="ghost">Save .tcl ↓</button>

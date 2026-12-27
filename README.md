@@ -59,6 +59,31 @@ not give the private keys, so only an archive shows if a certificate and a key
 match. [How the F5 tools name and open their sources](https://github.com/bitwisecook/f5q-rs/blob/main/docs/design/f5/f5-sources.md)
 describes the estate file and the credentials.
 
+## Use the SDK estate definition
+
+Start the file with `estate NAME`. Report reads the BIG-IP Control estate DSL with the shared SDK parser.
+Use declarations that the report can resolve without host functions. The browser editor previews the topology and reports
+invalid declarations. Export its `.tcl` file and pass it to the browser
+builder, `bigip-report-gen`, or the Python CLI:
+
+```sh
+bigip-report-gen --manifest estate.tcl edge.ucs core.ucs -o report.html
+f5-report --manifest estate.tcl edge.ucs core.ucs -o report.html
+```
+
+Use `estate:FILE` with `bigip-report-gen` when the definition also selects the
+live devices or archives to read. Use `--manifest` when the sources are already
+named on the command line. In a saved file, `report-source` is an optional device
+label for matching an archive whose filename differs from its BIG-IP hostname.
+
+Use `zone`, `network`, `interface`, `dns-zone` and `provider` to describe the
+estate. A network label `report-cidr-name` supplies an address label in the
+report. The `report/service-map`, `report/nat-map` and `report/dns-zone-file`
+custom items name optional input files. The editor displays these references.
+Apply uses the observations already in the report. Provider declarations describe
+placement and consumers. Registration, allocation and authentication policy execution
+run through the SDK’s host and adaptor APIs. Existing report manifests still open.
+
 ## Build from source
 
 ```sh
