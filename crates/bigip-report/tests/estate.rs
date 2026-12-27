@@ -58,10 +58,13 @@ fn an_estate_of_devices_and_an_archive_is_one_report() {
     let scratch = Scratch::new("estate");
     scratch.write("lb-c.ucs", &checkout_ucs());
     let text = format!(
-        "device lb-a -address 127.0.0.1 -labels {{user {USER} connect rest port {}}}\n\
+        "estate shops\n\
+         device lb-a -address 127.0.0.1 -labels {{user {USER} connect rest port {}}}\n\
          device lb-b -address 127.0.0.1 -labels {{user {USER} connect tmsh ssh-port {}}}\n\
-         device lb-c -labels {{archive lb-c.ucs}}\n\
-         device lb-d -address 127.0.0.1 -labels {{user {USER} connect rest port {}}}\n",
+         device lb-c -title {{Archive tier}} -tier 4 -labels {{archive lb-c.ucs}}\n\
+         device lb-d -address 127.0.0.1 -labels {{user {USER} connect rest port {}}}\n\
+         link lb-a lb-c -title {{Archive reference}}\n\
+         provider address-plan -kind ipam -endpoint ipam.example.test -used-by {{lb-a}}\n",
         rest.port,
         tmsh.port,
         closed_port(),
@@ -74,6 +77,11 @@ fn an_estate_of_devices_and_an_archive_is_one_report() {
     let devices = model["devices"].as_array().unwrap();
     let names: Vec<_> = devices.iter().map(|device| &device["name"]).collect();
     assert_eq!(names, ["lb-a", "lb-b", "lb-c"]);
+    let arch = &model["architecture"];
+    assert_eq!(arch["devices"][2]["label"], "Archive tier");
+    assert_eq!(arch["devices"][2]["tier"], 4);
+    assert_eq!(arch["links"][0]["label"], "Archive reference");
+    assert_eq!(arch["providers"][0]["name"], "address-plan");
     let scf = scratch.write("bigip.conf", CHECKOUT.as_bytes());
     let archive = generate(&scratch, &["--json", &scf]).stdout;
     let archive: Value = serde_json::from_slice(&archive).unwrap();
@@ -95,5 +103,7 @@ fn an_estate_of_devices_and_an_archive_is_one_report() {
     let page = String::from_utf8(page).unwrap();
     assert!(page.contains("lb-d is not in this report"));
     assert!(page.contains(">lb-b</button>"));
+    assert!(page.contains("Estate service providers"));
+    assert!(page.contains("ipam.example.test"));
     assert!(!page.contains(&format!("{USER}:{PASSWORD}")));
 }

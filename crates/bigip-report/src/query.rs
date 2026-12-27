@@ -31,6 +31,8 @@ pub type Source = (String, String);
 /// What a report knows of its sources beside their text.
 #[derive(Clone, Debug, Default)]
 pub struct Estate {
+    /// SDK definitions that name the devices and services in this report.
+    pub definitions: Vec<bigip_estate::Estate>,
     /// The name of a source in its estate, by the URI of the source.
     pub names: HashMap<String, String>,
     /// The sources that were read from a device. Their text is for display, and

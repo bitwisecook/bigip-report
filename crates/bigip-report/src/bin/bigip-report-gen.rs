@@ -289,7 +289,13 @@ fn load_inputs(args: &Args) -> Result<(Vec<Loaded>, Estate), String> {
             loaded.push(file(input)?);
             continue;
         }
-        let mut opened = f5q_source::open(input, false, &options)?;
+        let mut opened = if let Some(path) = input.strip_prefix(f5q_source::estate::ESTATE) {
+            let opened = f5q_source::estate::open_with_definition(path, &options)?;
+            estate.definitions.push(opened.definition);
+            opened.sources
+        } else {
+            f5q_source::open(input, false, &options)?
+        };
         f5q_source::load_devices(&mut opened);
         for named in opened {
             let uri = named.uri;

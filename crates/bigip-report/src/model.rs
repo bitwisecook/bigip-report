@@ -2420,7 +2420,11 @@ pub fn collect_estate_model(
         })
         .collect();
 
-    let architecture = f5q_query::build_architecture(&devices, opts.architecture.as_deref());
+    let architecture = if let Some(text) = opts.architecture.as_deref() {
+        f5q_query::build_architecture(&devices, Some(text))
+    } else {
+        f5q_query::architecture::build_architecture_from_estates(&devices, &estate.definitions)
+    };
     let enrichment = crate::enrich::build_enrichment(&devices, &architecture);
 
     let mut totals: Map<String, J> = Map::new();

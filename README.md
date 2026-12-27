@@ -39,6 +39,11 @@ bigip-report-gen bigip://admin@192.0.2.1 -o device.html
 bigip-report-gen estate:site.estate -o estate.html
 ```
 
+Use the [SDK estate definition](https://github.com/bitwisecook/bigip-control-rs/blob/main/docs/guides/estate.md)
+for `estate:` inputs. The report uses its device names, tiers, declared links
+and service providers. It identifies device reads that failed and shows the
+results from the remaining sources.
+
 The report does not hold the value of a password, a key or an SNMP community. In
 its place is `<REDACTED>`, and the Secrets tab lists the objects that have one.
 A secret without a name, for example in the text of an iRule, stays in the report.
