@@ -8,6 +8,7 @@
 //
 // prettier-ignore-file is not used — this is hand-maintained typed code.
 
+import { DSL_GUIDE, estateWord } from "../arch/guide";
 import {
   GenerateOptions,
   GenerateResult,
@@ -73,29 +74,23 @@ const LS_SETTINGS = "f5report-settings";
 
   const backend: ReportBackend = selectBackend();
 
-  // Quote a word for the Tcl manifest: brace it when it carries whitespace or
-  // Tcl-special characters, so a filename with spaces stays one word.
-  function tclWord(s: string): string {
-    return /[\s{}[\]$";\\]/.test(s) ? "{" + s + "}" : s;
-  }
-
-  // Build the manifest from the per-file role/tier choices. A raw manifest
-  // (typed into the textarea) wins. Returns "" for pure auto-detection.
+  // The file controls create the same canonical DSL used by the editor.
+  manifestEl.placeholder = DSL_GUIDE;
   function buildManifest(): string {
-    const raw = (manifestEl.value || "").trim();
+    const raw = manifestEl.value.trim();
     if (raw) return raw;
-    const lines: string[] = [];
-    for (const f of files) {
-      const m = meta[f.name] || { role: "auto", tier: "" };
-      const parts: string[] = [];
-      if (m.role && m.role !== "auto") parts.push("-role " + m.role);
-      if (m.tier !== undefined && m.tier !== "" && m.tier !== null) {
-        const t = parseInt(m.tier, 10);
-        if (!isNaN(t)) parts.push("-tier " + t);
+    const devices: string[] = [];
+    files.forEach((f, index) => {
+      const metadata = meta[f.name];
+      const labels = `report-source ${estateWord(f.name)}`;
+      const role = metadata?.role && metadata.role !== "auto" ? ` role ${estateWord(metadata.role)}` : "";
+      const tier = metadata?.tier === "" || metadata?.tier == null ? NaN : Number(metadata.tier);
+      if (role || Number.isInteger(tier)) {
+        const level = Number.isInteger(tier) ? ` -tier ${tier}` : "";
+        devices.push(`device input-${index + 1} -labels ${estateWord(labels + role)}${level}`);
       }
-      if (parts.length) lines.push("device " + tclWord(f.name) + " " + parts.join(" "));
-    }
-    return lines.join("\n");
+    });
+    return devices.length ? ["estate report", ...devices].join("\n") : "";
   }
 
   function saveManifestState(): void {
@@ -286,7 +281,7 @@ const LS_SETTINGS = "f5report-settings";
       li.appendChild(rm);
       fileListEl.appendChild(li);
     });
-    byId("archAdv").style.display = files.length > 1 ? "" : "none";
+    byId("archAdv").style.display = files.length ? "" : "none";
     updateReady();
   }
 

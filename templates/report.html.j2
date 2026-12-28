@@ -107,7 +107,7 @@
   {{ chip('TLS Endpoints', totals.tls, '', 'tls') }}
 </section>
 
-{% if architecture and architecture.deviceCount > 1 %}
+{% if architecture and (architecture.deviceCount > 1 or architecture.providers) %}
 <section class="architecture" id="architecture">
   <div class="arch-head">
     <h2>Architecture</h2>
@@ -133,6 +133,26 @@
     </div>
     {% endfor %}
   </div>
+  {% if architecture.providers %}
+  <h3>Estate service providers</h3>
+  <div class="tablewrap">
+  <table class="grid">
+    <thead><tr><th>Provider</th><th>Kind</th><th>Site</th><th>Hosted on</th><th>Endpoint</th><th>Used by</th></tr></thead>
+    <tbody>
+      {% for p in architecture.providers %}
+      <tr>
+        <td>{{ p.name }}</td>
+        <td>{{ p.kind }}</td>
+        <td>{{ p.site or '—' }}</td>
+        <td>{% if p.on %}{{ p.on|join(', ') }}{% else %}—{% endif %}</td>
+        <td>{{ p.endpoint or '—' }}</td>
+        <td>{% if p.usedBy %}{{ p.usedBy|join(', ') }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
   {% if architecture.links %}
   <div class="tablewrap">
   <table class="grid arch-links">

@@ -25,8 +25,6 @@ use bigip_archive::{
     MemberScope, is_pgp_bytes, is_ucs_bytes, list_ucs_members, read_ucs_member, ucs_archive_to_scf,
 };
 use bigip_archive_input::{PassphraseOptions, resolve_passphrase};
-use bigip_conf::model::ModelObject;
-use bigip_conf::parser::driver::parse_bigip_conf;
 use bigip_conf::vex::{self, Coverage, Rules};
 use bigip_report::{
     Estate, LiveDevice, RenderOptions, Source, VexOptions, build_estate_report,
@@ -67,6 +65,7 @@ options:
       --no-console       omit the in-browser WASM query console (smaller page)
       --copyright TEXT   copyright / confidentiality notice shown in the footer
       --copyright-file FILE  read the footer copyright notice from FILE
+      --manifest FILE    read a BIG-IP Control estate definition for the report
       --front-matter FILE    Markdown shown in a 'Front matter' tab (rendered at build time)
       --logo FILE        image (PNG/JPEG/SVG/GIF/WebP) inlined as the header logo
       --insecure         do not verify the TLS certificate of a device
@@ -94,6 +93,7 @@ struct Args {
     copyright: Option<String>,
     copyright_file: Option<String>,
     front_matter: Option<String>,
+    manifest: Option<String>,
     logo: Option<String>,
     format: OutputFormat,
     vex_rules: Option<String>,
@@ -150,6 +150,7 @@ fn parse_args() -> Result<Args, ExitCode> {
             "--copyright" => a.copyright = Some(need(&mut it, &arg)?),
             "--copyright-file" => a.copyright_file = Some(need(&mut it, &arg)?),
             "--front-matter" => a.front_matter = Some(need(&mut it, &arg)?),
+            "--manifest" => a.manifest = Some(need(&mut it, &arg)?),
             "--logo" => a.logo = Some(need(&mut it, &arg)?),
             "--json" | "--vex" => {
                 let format = if arg == "--json" {
@@ -289,7 +290,13 @@ fn load_inputs(args: &Args) -> Result<(Vec<Loaded>, Estate), String> {
             loaded.push(file(input)?);
             continue;
         }
-        let mut opened = f5q_source::open(input, false, &options)?;
+        let mut opened = if let Some(path) = input.strip_prefix(f5q_source::estate::ESTATE) {
+            let opened = f5q_source::estate::open_with_definition(path, &options)?;
+            estate.definitions.push(opened.definition);
+            opened.sources
+        } else {
+            f5q_source::open(input, false, &options)?
+        };
         f5q_source::load_devices(&mut opened);
         for named in opened {
             let uri = named.uri;
@@ -344,24 +351,10 @@ fn extract_cert_pems(
     label: &str,
     provider: &impl Fn() -> Result<String, bigip_archive::UcsError>,
 ) -> HashMap<String, String> {
-    let config = parse_bigip_conf(scf, "Common");
-    let mut map: HashMap<String, String> = HashMap::new();
-    for placed in &config.objects {
-        if let ModelObject::SysFileSslCert(c) = &placed.object {
-            let member = if c.cache_path.is_empty() {
-                c.source_path
-                    .strip_prefix("file://")
-                    .unwrap_or(&c.source_path)
-                    .to_string()
-            } else {
-                c.cache_path.clone()
-            };
-            if member.is_empty() || map.contains_key(&member) {
-                continue;
-            }
-            if let Ok(pem) = read_ucs_member(raw, &member, provider, label) {
-                map.insert(member, String::from_utf8_lossy(&pem).into_owned());
-            }
+    let mut map = HashMap::new();
+    for member in bigip_report::certificate_file_members(scf, false) {
+        if let Ok(pem) = read_ucs_member(raw, &member, provider, label) {
+            map.insert(member, String::from_utf8_lossy(&pem).into_owned());
         }
     }
     map
@@ -410,6 +403,19 @@ fn run() -> Result<(), (u8, String)> {
         // help/version already printed; propagate the exit code with no message.
         (if code == ExitCode::SUCCESS { 0 } else { 2 }, String::new())
     })?;
+
+    let architecture = args
+        .manifest
+        .as_deref()
+        .map(|file| {
+            let source = read_text_arg(file, "--manifest").map_err(|error| (2, error))?;
+            let checked = bigip_report::build_architecture(&[], Some(&source));
+            if let Some(error) = checked["manifestError"].as_str() {
+                return Err((2, format!("invalid --manifest: {error}")));
+            }
+            Ok(source)
+        })
+        .transpose()?;
 
     let rules: Option<Rules> = args
         .vex_rules
@@ -471,7 +477,7 @@ fn run() -> Result<(), (u8, String)> {
         );
     }
 
-    run_report(args, &loaded, &estate, vex_options)
+    run_report(args, &loaded, &estate, vex_options, architecture)
 }
 
 fn run_report(
@@ -479,6 +485,7 @@ fn run_report(
     loaded: &[Loaded],
     estate: &Estate,
     vex_options: VexOptions<'_>,
+    architecture: Option<String>,
 ) -> Result<(), (u8, String)> {
     let title = args
         .title
@@ -522,7 +529,7 @@ fn run_report(
         embed_console: !args.no_console,
         cert_pems,
         files,
-        architecture: None,
+        architecture,
         report_id: String::new(),
         copyright,
         front_matter,

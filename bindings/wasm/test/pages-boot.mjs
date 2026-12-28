@@ -151,6 +151,12 @@ try {
     undefined,
     { timeout: 30_000 },
   );
+  await page.locator("#archAdv > summary").click();
+  const estate = `estate report
+device edge -title {Imported edge} -labels {report-source {${filename}}}
+provider addresses -kind ipam -used-by {edge} -endpoint ipam.example.test
+`;
+  await page.locator("#manifest").fill(estate);
   const downloadPromise = page.waitForEvent("download", { timeout: 120_000 });
   await page.click("#go");
   const download = await downloadPromise;
@@ -235,6 +241,32 @@ try {
   const edited = await context.newPage();
   edited.on("pageerror", (error) => problems.push(`report page error: ${error.message}`));
   await edited.setContent(report);
+  await edited.getByText("Imported edge", { exact: true }).first().waitFor();
+  await edited.locator(".arch-editor > summary").click();
+  const editor = edited.locator(".arch-editor");
+  const exportDefinition = estate.replace("Imported edge", "Edited edge");
+  await editor.getByRole("textbox", { name: "Estate definition" }).fill(exportDefinition);
+  await editor.getByRole("button", { name: "Apply" }).click();
+  await editor.getByRole("status").filter({ hasText: "Estate preview updated." }).waitFor();
+  await editor.getByRole("table", { name: "Devices" }).getByText("Edited edge").waitFor();
+  await editor.getByRole("table", { name: "Service providers" }).getByText("addresses").waitFor();
+  const estateDownload = edited.waitForEvent("download");
+  await editor.getByRole("button", { name: "Export .tcl" }).click();
+  const exported = await estateDownload;
+  assert.equal(exported.suggestedFilename(), "estate.tcl");
+  assert.equal(await readFile(await exported.path(), "utf8"), exportDefinition);
+  await editor.getByRole("textbox", { name: "Estate definition" }).fill(exportDefinition.replace("-used-by {edge}", "-used-by {missing}"));
+  await editor.getByRole("button", { name: "Apply" }).click();
+  await editor.getByRole("status").filter({ hasText: /no device, group or role has the name missing/ }).waitFor();
+  await editor.getByRole("table", { name: "Devices" }).getByText("Edited edge").waitFor();
+  await editor.getByRole("button", { name: "Reset" }).click();
+  assert.ok(await editor.getByRole("region", { name: "Estate preview" }).isHidden());
+  await editor.locator(".arch-file").setInputFiles(await exported.path());
+  await editor.getByRole("status").filter({ hasText: "Definition loaded." }).waitFor();
+  assert.equal(await editor.getByRole("textbox", { name: "Estate definition" }).inputValue(), exportDefinition);
+  await editor.getByRole("button", { name: "Apply" }).click();
+  await editor.getByRole("table", { name: "Service providers" }).getByText("addresses").waitFor();
+
   await edited.getByRole("button", { name: /^Security/ }).click();
   await edited.getByRole("button", { name: "Review CVE-2099-0001" }).waitFor();
   await edited.getByRole("button", { name: "Add statement" }).click();

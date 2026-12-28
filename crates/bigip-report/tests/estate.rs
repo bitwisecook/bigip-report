@@ -58,10 +58,13 @@ fn an_estate_of_devices_and_an_archive_is_one_report() {
     let scratch = Scratch::new("estate");
     scratch.write("lb-c.ucs", &checkout_ucs());
     let text = format!(
-        "device lb-a -address 127.0.0.1 -labels {{user {USER} connect rest port {}}}\n\
+        "estate shops\n\
+         device lb-a -address 127.0.0.1 -labels {{user {USER} connect rest port {}}}\n\
          device lb-b -address 127.0.0.1 -labels {{user {USER} connect tmsh ssh-port {}}}\n\
-         device lb-c -labels {{archive lb-c.ucs}}\n\
-         device lb-d -address 127.0.0.1 -labels {{user {USER} connect rest port {}}}\n",
+         device lb-c -title {{Archive tier}} -tier 4 -labels {{archive lb-c.ucs}}\n\
+         device lb-d -address 127.0.0.1 -labels {{user {USER} connect rest port {}}}\n\
+         link lb-a lb-c -title {{Archive reference}}\n\
+         provider address-plan -kind ipam -endpoint ipam.example.test -used-by {{lb-a}}\n",
         rest.port,
         tmsh.port,
         closed_port(),
@@ -74,6 +77,11 @@ fn an_estate_of_devices_and_an_archive_is_one_report() {
     let devices = model["devices"].as_array().unwrap();
     let names: Vec<_> = devices.iter().map(|device| &device["name"]).collect();
     assert_eq!(names, ["lb-a", "lb-b", "lb-c"]);
+    let arch = &model["architecture"];
+    assert_eq!(arch["devices"][2]["label"], "Archive tier");
+    assert_eq!(arch["devices"][2]["tier"], 4);
+    assert_eq!(arch["links"][0]["label"], "Archive reference");
+    assert_eq!(arch["providers"][0]["name"], "address-plan");
     let scf = scratch.write("bigip.conf", CHECKOUT.as_bytes());
     let archive = generate(&scratch, &["--json", &scf]).stdout;
     let archive: Value = serde_json::from_slice(&archive).unwrap();
@@ -95,5 +103,34 @@ fn an_estate_of_devices_and_an_archive_is_one_report() {
     let page = String::from_utf8(page).unwrap();
     assert!(page.contains("lb-d is not in this report"));
     assert!(page.contains(">lb-b</button>"));
+    assert!(page.contains("Estate service providers"));
+    assert!(page.contains("ipam.example.test"));
     assert!(!page.contains(&format!("{USER}:{PASSWORD}")));
+}
+
+#[test]
+fn a_report_manifest_uses_the_canonical_estate_for_saved_sources() {
+    let scratch = Scratch::new("canonical-manifest");
+    let source = scratch.write("checkout blue.scf", CHECKOUT.as_bytes());
+    let manifest = scratch.write(
+        "estate.tcl",
+        b"estate shops\n\
+        device edge -title {Shop edge} -tier 3 -labels {report-source {checkout blue.scf}}\n\
+        provider plan -kind ipam -endpoint ipam.example.test -used-by {edge}\n",
+    );
+    let output = generate(&scratch, &["--json", "--manifest", &manifest, &source]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let model: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(model["architecture"]["devices"][0]["label"], "Shop edge");
+    assert_eq!(model["architecture"]["devices"][0]["tier"], 3);
+    assert_eq!(model["architecture"]["providers"][0]["name"], "plan");
+
+    let invalid = scratch.write("invalid.tcl", b"estate shops\nprovider plan -kind ipam\n");
+    let rejected = generate(&scratch, &["--json", "--manifest", &invalid, &source]);
+    assert_eq!(rejected.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("needs -site, -on or -endpoint"));
 }

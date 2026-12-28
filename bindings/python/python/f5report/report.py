@@ -146,19 +146,9 @@ def _split_dest(dest: str) -> tuple[str, str]:
     return leaf, ""
 
 
-def _refmap(sources: Sources, container: str) -> dict[str, list[str]]:
-    """Map every object's full-path to the full-paths that reference it.
-
-    This is the engine's ``referenced_by`` graph builtin, surfaced verbatim —
-    the single most useful thing the query DSL gives a report generator.
-    """
-    rows = _engine.query(
-        f'{container}[] | {{p: ."full-path", by: referenced_by(.)}}', sources
-    )
-    out: dict[str, list[str]] = {}
-    for r in rows:
-        out[r["p"]] = list(r.get("by") or [])
-    return out
+def _refmap(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Map each full path to the paths that reference it."""
+    return {row["p"]: list(row.get("by") or []) for row in rows}
 
 
 # --- per-type shaping --------------------------------------------------------
@@ -545,8 +535,13 @@ def _collect_device(
 ) -> dict[str, Any]:
     source_only: Sources = [(uri, source)]
 
-    # One reference-graph walk per referable container, up front.
-    refmaps = {name: _refmap(source_only, _CONTAINERS[name]) for name in _REFERABLE}
+    inventory = {name: f"{container}[]" for name, container in _CONTAINERS.items()}
+    references = {
+        name: f'{inventory[name]} | {{p: ."full-path", by: referenced_by(.)}}'
+        for name in _REFERABLE
+    }
+    results = _engine.report_queries(source_only, [*inventory.values(), *references.values()])
+    refmaps = {name: _refmap(results[expr]) for name, expr in references.items()}
 
     tmsh = _TMSH_RE.search(source)
     tmsh_version = tmsh.group(1) if tmsh else ""
@@ -557,8 +552,15 @@ def _collect_device(
         "releaseLifecycle": json.loads(_engine.bigip_release_lifecycle(tmsh_version)),
     }
 
-    for key, container in _CONTAINERS.items():
-        rows = _fields(_engine.query(f"{container}[]", source_only))
+    observations = {}
+    for key, expression in inventory.items():
+        projected = results[expression]
+        rows = _fields(projected)
+        observations[key] = [
+            {"kind": row["kind"], "full-path": row["full-path"], "fieldStates": row["fieldStates"]}
+            for row in projected
+            if isinstance(row, dict) and row.get("fieldStates")
+        ]
         shaper = _SHAPERS.get(key)
         used_by = refmaps.get(key, {})
         if shaper:
@@ -578,6 +580,7 @@ def _collect_device(
                 for f in rows
             ]
 
+    device["fieldObservations"] = observations
     device["gtmRules"] = json.loads(_engine.gtm_rules(source))
 
     # Order each virtual's attached profiles into traffic (protocol-stack)

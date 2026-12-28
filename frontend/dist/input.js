@@ -2,6 +2,46 @@
 // Generated from frontend/src — DO NOT EDIT; edit the .ts source.
 "use strict";
 (() => {
+  // src/arch/guide.ts
+  var DSL_GUIDE = `# Start with the BIG-IP Control estate header.
+estate checkout
+site east
+zone dmz
+network 192.0.2.0/24 -zone dmz -site east -labels {report-cidr-name {Front end}}
+
+# Use the estate device name. For an archive, report-source can identify the file.
+device edge -site east -tier 0 -title {Edge} -labels {role ltm report-source edge.ucs}
+device core -site east -tier 1 -labels {role ltm report-source core.ucs}
+link edge core -title {Application traffic}
+interface edge ext0 -zone dmz -address 192.0.2.10/24
+provider address-plan -kind ipam -site east -used-by {edge} -endpoint ipam.example.test
+
+# Report input files use namespaced custom items. DNS ownership uses the SDK DSL.
+dns-zone example.test -by edge
+custom report/dns-zone-file example.test -labels {file example.zone zone dmz}
+custom report/service-map overrides -labels {file services.csv}
+custom report/nat-map translations -labels {file nat.csv}
+`;
+  function estateWord(word) {
+    if (!word) return "{}";
+    const special = /[\s{}[\]$;"\\]/;
+    if (!special.test(word) && !word.startsWith("#")) return word;
+    let depth = 0;
+    let balanced = !word.includes("\\");
+    for (const c of word) {
+      if (c === "{") depth++;
+      if (c === "}") depth--;
+      if (depth < 0) balanced = false;
+    }
+    if (balanced && depth === 0) return `{${word}}`;
+    return Array.from(word, (c) => {
+      if (c === "\n") return "\\n";
+      if (c === "\r") return "\\r";
+      if (c === "	") return "\\t";
+      return special.test(c) || c === "#" ? "\\" + c : c;
+    }).join("");
+  }
+
   // src/report-backend.ts
   var WasmBackend = class {
     constructor(wasm, wasmBytes) {
@@ -232,24 +272,22 @@
     let ready = false;
     const encState = /* @__PURE__ */ new WeakMap();
     const backend = selectBackend();
-    function tclWord(s) {
-      return /[\s{}[\]$";\\]/.test(s) ? "{" + s + "}" : s;
-    }
+    manifestEl.placeholder = DSL_GUIDE;
     function buildManifest() {
-      const raw = (manifestEl.value || "").trim();
+      const raw = manifestEl.value.trim();
       if (raw) return raw;
-      const lines = [];
-      for (const f of files) {
-        const m = meta[f.name] || { role: "auto", tier: "" };
-        const parts = [];
-        if (m.role && m.role !== "auto") parts.push("-role " + m.role);
-        if (m.tier !== void 0 && m.tier !== "" && m.tier !== null) {
-          const t = parseInt(m.tier, 10);
-          if (!isNaN(t)) parts.push("-tier " + t);
+      const devices = [];
+      files.forEach((f, index) => {
+        const metadata = meta[f.name];
+        const labels = `report-source ${estateWord(f.name)}`;
+        const role = metadata?.role && metadata.role !== "auto" ? ` role ${estateWord(metadata.role)}` : "";
+        const tier = metadata?.tier === "" || metadata?.tier == null ? NaN : Number(metadata.tier);
+        if (role || Number.isInteger(tier)) {
+          const level = Number.isInteger(tier) ? ` -tier ${tier}` : "";
+          devices.push(`device input-${index + 1} -labels ${estateWord(labels + role)}${level}`);
         }
-        if (parts.length) lines.push("device " + tclWord(f.name) + " " + parts.join(" "));
-      }
-      return lines.join("\n");
+      });
+      return devices.length ? ["estate report", ...devices].join("\n") : "";
     }
     function saveManifestState() {
       try {
@@ -411,7 +449,7 @@
         li.appendChild(rm);
         fileListEl.appendChild(li);
       });
-      byId("archAdv").style.display = files.length > 1 ? "" : "none";
+      byId("archAdv").style.display = files.length ? "" : "none";
       updateReady();
     }
     function updateReady() {

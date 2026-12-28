@@ -29,9 +29,9 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use bigip_conf::canonical::Canon;
-use bigip_conf::model::ModelObject;
-use bigip_conf::parser::driver::parse_bigip_conf;
+use bigip_conf_tree::canonical::Canon;
+use bigip_conf_tree::model::ModelObject;
+use bigip_conf_tree::parser::driver::parse_bigip_conf;
 use serde_json::{Map, Value as J};
 use tcl_sslictcl::{
     Certificate, ChainEvaluation, ChainStatus, KeyMatch, embedded_dataset, evaluate_chain,
@@ -40,6 +40,35 @@ use tcl_sslictcl::{
 
 use crate::jutil::{bstr, sarr};
 use crate::query::Source;
+
+/// The archive members for the certificate objects in a saved configuration.
+/// Include key object paths when the caller can keep key bytes in memory.
+#[must_use]
+pub fn certificate_file_members(source: &str, include_keys: bool) -> BTreeSet<String> {
+    parse_bigip_conf(source, "Common")
+        .objects
+        .iter()
+        .filter_map(|placed| {
+            let (cache, source) = match &placed.object {
+                ModelObject::SysFileSslCert(file) => (&file.cache_path, &file.source_path),
+                ModelObject::SysFileSslKey(file) if include_keys => {
+                    (&file.cache_path, &file.source_path)
+                }
+                _ => return None,
+            };
+            let member = file_member(cache, source);
+            (!member.is_empty()).then(|| member.to_owned())
+        })
+        .collect()
+}
+
+fn file_member<'a>(cache: &'a str, source: &'a str) -> &'a str {
+    if cache.is_empty() {
+        source.strip_prefix("file://").unwrap_or(source)
+    } else {
+        cache
+    }
+}
 
 /// A canonical field (snake-cased) as a `&str`.
 fn cf<'a>(m: &'a Map<String, J>, key: &str) -> &'a str {
@@ -322,17 +351,9 @@ pub(crate) fn collect_certs(
                                 fp.to_string()
                             }
                         };
-                        // Locate the PEM: cache-path first, then source-path.
-                        let member = {
-                            let cp = cf(&fields, "cache_path");
-                            if cp.is_empty() {
-                                let sp = cf(&fields, "source_path");
-                                sp.strip_prefix("file://").unwrap_or(sp).to_string()
-                            } else {
-                                cp.to_string()
-                            }
-                        };
-                        let pem = cert_pems.get(&member);
+                        let member =
+                            file_member(cf(&fields, "cache_path"), cf(&fields, "source_path"));
+                        let pem = cert_pems.get(member);
                         let x509 = pem.map_or_default(|pem| x509_dicts(pem));
                         let certificates = pem
                             .and_then(|pem| tcl_sslictcl::parse_certificates(pem.as_bytes()).ok())

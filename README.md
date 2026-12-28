@@ -39,6 +39,11 @@ bigip-report-gen bigip://admin@192.0.2.1 -o device.html
 bigip-report-gen estate:site.estate -o estate.html
 ```
 
+Use the [SDK estate definition](https://github.com/bitwisecook/bigip-control-rs/blob/main/docs/guides/estate.md)
+for `estate:` inputs. The report uses its device names, tiers, declared links
+and service providers. It identifies device reads that failed and shows the
+results from the remaining sources.
+
 The report does not hold the value of a password, a key or an SNMP community. In
 its place is `<REDACTED>`, and the Secrets tab lists the objects that have one.
 A secret without a name, for example in the text of an iRule, stays in the report.
@@ -54,6 +59,31 @@ not give the private keys, so only an archive shows if a certificate and a key
 match. [How the F5 tools name and open their sources](https://github.com/bitwisecook/f5q-rs/blob/main/docs/design/f5/f5-sources.md)
 describes the estate file and the credentials.
 
+## Use the SDK estate definition
+
+Start the file with `estate NAME`. Report reads the BIG-IP Control estate DSL with the shared SDK parser.
+Use declarations that the report can resolve without host functions. The browser editor previews the topology and reports
+invalid declarations. Export its `.tcl` file and pass it to the browser
+builder, `bigip-report-gen`, or the Python CLI:
+
+```sh
+bigip-report-gen --manifest estate.tcl edge.ucs core.ucs -o report.html
+f5-report --manifest estate.tcl edge.ucs core.ucs -o report.html
+```
+
+Use `estate:FILE` with `bigip-report-gen` when the definition also selects the
+live devices or archives to read. Use `--manifest` when the sources are already
+named on the command line. In a saved file, `report-source` is an optional device
+label for matching an archive whose filename differs from its BIG-IP hostname.
+
+Use `zone`, `network`, `interface`, `dns-zone` and `provider` to describe the
+estate. A network label `report-cidr-name` supplies an address label in the
+report. The `report/service-map`, `report/nat-map` and `report/dns-zone-file`
+custom items name optional input files. The editor displays these references.
+Apply uses the observations already in the report. Provider declarations describe
+placement and consumers. Registration, allocation and authentication policy execution
+run through the SDK’s host and adaptor APIs. Existing report manifests still open.
+
 ## Build from source
 
 ```sh
@@ -68,8 +98,12 @@ cargo run --locked -p bigip-report --features cli -- input.ucs -o report.html
 ```
 
 `make setup` fetches the revisions in this repository's `.rev` files.
-F5Q and the report share the same local checkouts of the configuration libraries
+F5Q and the report share [the typed configuration tree](https://github.com/bitwisecook/bigip-conf-tree-rs)
 and the [archive reader](https://github.com/bitwisecook/bigip-archive-rs).
+The report uses the [SDK estate](https://github.com/bitwisecook/bigip-control-rs)
+for device and service topology. It uses one F5Q read-only session per source
+for inventory and references. In the topology drawer, open **Configuration
+field states** to see fields that are defaulted, unread, absent or unset.
 
 | Directory | Purpose |
 | --- | --- |

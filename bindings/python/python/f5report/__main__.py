@@ -16,7 +16,7 @@ import mimetypes
 import sys
 import uuid as _uuid
 
-from . import __version__, engine_version, load_paths
+from . import __version__, _engine, engine_version, load_paths
 from .report import build_report, collect_model
 
 
@@ -109,6 +109,11 @@ def main(argv: list[str] | None = None) -> int:
         help="read the footer copyright notice from FILE",
     )
     parser.add_argument(
+        "--manifest",
+        metavar="FILE",
+        help="read a BIG-IP Control estate definition for the report",
+    )
+    parser.add_argument(
         "--front-matter",
         metavar="FILE",
         default=None,
@@ -158,6 +163,23 @@ def main(argv: list[str] | None = None) -> int:
             print(f"f5-report: could not read --copyright-file: {exc}", file=sys.stderr)
             return 2
 
+    manifest = None
+    if args.manifest:
+        try:
+            with open(args.manifest, encoding="utf-8") as handle:
+                manifest = handle.read()
+        except (OSError, UnicodeError) as exc:
+            print(f"f5-report: could not read --manifest: {exc}", file=sys.stderr)
+            return 2
+        try:
+            checked = json.loads(_engine.build_architecture("[]", manifest))
+        except _engine.QueryError as exc:
+            print(f"f5-report: invalid --manifest: {exc}", file=sys.stderr)
+            return 2
+        if error := checked.get("manifestError"):
+            print(f"f5-report: invalid --manifest: {error}", file=sys.stderr)
+            return 2
+
     front_matter = ""
     if args.front_matter:
         try:
@@ -194,6 +216,7 @@ def main(argv: list[str] | None = None) -> int:
                     copyright=copyright_notice,
                     front_matter=front_matter,
                     logo=logo,
+                    manifest=manifest,
                 ),
                 indent=2,
                 default=str,
@@ -209,6 +232,7 @@ def main(argv: list[str] | None = None) -> int:
                 copyright=copyright_notice,
                 front_matter=front_matter,
                 logo=logo,
+                manifest=manifest,
             )
     except Exception as exc:  # noqa: BLE001 — surface a clean CLI error (e.g. wrong master key)
         print(f"f5-report: {exc}", file=sys.stderr)

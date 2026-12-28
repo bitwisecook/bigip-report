@@ -45,6 +45,7 @@ mod tls;
 
 pub use tcl_lexer::highlight_tcl;
 
+pub use certs::certificate_file_members;
 /// Architecture / topology detection, hoisted into the query engine so the
 /// report, the Python binding, and the console wasm all share it. Re-exported
 /// here for compatibility.

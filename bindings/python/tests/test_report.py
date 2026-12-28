@@ -5,9 +5,11 @@
 
 from __future__ import annotations
 
+import json
 import pathlib
 
 import f5report
+from f5report.__main__ import main
 from f5report.report import build_report, collect_model
 
 DATA = pathlib.Path(__file__).resolve().parents[3] / "fixtures" / "report"
@@ -17,6 +19,26 @@ UCS2 = str(DATA / "lab-device-02.ucs")
 
 def _model():
     return collect_model(f5report.load_paths([UCS1, UCS2]), title="Test Estate")
+
+
+def test_cli_accepts_an_exported_sdk_estate(tmp_path, capsys):
+    source = tmp_path / "checkout blue.scf"
+    source.write_text("ltm pool /Common/checkout { }\n", encoding="utf-8")
+    manifest = tmp_path / "estate.tcl"
+    manifest.write_text(
+        'estate shops\n'
+        'device edge -title {Shop edge} -tier 3 -labels {report-source {checkout blue.scf}}\n'
+        'provider plan -kind ipam -endpoint ipam.example.test -used-by {edge}\n',
+        encoding="utf-8",
+    )
+    assert main(["--manifest", str(manifest), "--json", "-o", "-", str(source)]) == 0
+    architecture = json.loads(capsys.readouterr().out)["architecture"]
+    assert architecture["devices"][0]["label"] == "Shop edge"
+    assert architecture["providers"][0]["name"] == "plan"
+
+    manifest.write_text("estate shops\nprovider plan -kind ipam\n", encoding="utf-8")
+    assert main(["--manifest", str(manifest), "--json", "-o", "-", str(source)]) == 2
+    assert "needs -site, -on or -endpoint" in capsys.readouterr().err
 
 
 def test_model_shape():

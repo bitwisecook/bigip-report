@@ -51,6 +51,7 @@ crate-type = ["cdylib"]
 # full, version-specific C-API.
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
 bigip-conf = { path = "../../.deps/bigip-conf-rs/crates/bigip-conf" }
+bigip-conf-tree = { path = "../../.deps/bigip-conf-tree-rs/crates/bigip-conf-tree" }
 bigip-archive = { path = "../../.deps/bigip-archive-rs/crates/bigip-archive" }
 bigip-archive-input = { path = "../../.deps/bigip-archive-rs/crates/bigip-archive-input" }
 f5q-query = { path = "../../.deps/f5q-rs/crates/f5q-query" }
@@ -61,10 +62,10 @@ bigip-report = { path = "../../crates/bigip-report" }
 # F5 master-key (`f5mku`) secret decryption, shared with the wasm report.
 bigip-f5mku = { path = "../../.deps/bigip-conf-rs/crates/bigip-f5mku" }
 # The real Tcl tokeniser + HTML highlighter, for the iRule source view.
-tcl-lexer = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1", features = ["html"] }
+tcl-lexer = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1-traffic-map", features = ["html"] }
 # IR-based control-flow diagram & Mermaid serialiser for the iRule flowchart.
-tcl-diagram = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
-tcl-registry = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1" }
+tcl-diagram = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1-traffic-map" }
+tcl-registry = { git = "https://github.com/bitwisecook/tcl-lsp", tag = "bigip-integration-v1-traffic-map" }
 # The certificate projection serialises the parsed `sys file ssl-cert` field
 # maps to JSON for the pure-Python report layer to consume.
 serde_json = { version = "1", features = ["preserve_order"] }

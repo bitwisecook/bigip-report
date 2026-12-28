@@ -56,6 +56,18 @@ def test_query_objectref_shape():
     assert isinstance(obj["fields"], dict)
 
 
+def test_report_queries_preserve_observation_state():
+    sources = [("checkout.conf", "ltm pool /Common/checkout {\n description ready\n}\n")]
+    inventory = ".ltm.pool[]"
+    status = '.ltm.pool[] | field_state(., "monitor")'
+    results = f5report._engine.report_queries(sources, [inventory, status])
+    row = results[inventory][0]
+    assert row["full-path"] == "/Common/checkout"
+    assert row["fields"]["description"] == "ready"
+    assert row["fieldStates"]["monitor"] == results[status][0]
+    assert "description" not in row["fieldStates"]
+
+
 def test_referenced_by_graph():
     sources = f5report.load_paths([UCS1])
     # Every pool -> the objects that reference it (the engine's graph builtin).
