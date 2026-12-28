@@ -3,7 +3,8 @@
 
 import { createServer } from "node:http";
 import { createServer as createTlsServer } from "node:https";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -341,26 +342,39 @@ async function verifyLiveReport(browser) {
   const temp = await mkdtemp(join(tmpdir(), "report-live-browser-"));
   const keyFile = join(temp, "key.pem");
   const certFile = join(temp, "cert.pem");
-  let reportServer, deviceServer, context;
+  let reportServer, deviceServer, context, proxy;
   try {
     execFileSync("openssl", [
       "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-      "-subj", "/CN=localhost", "-keyout", keyFile, "-out", certFile,
+      "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
+      "-keyout", keyFile, "-out", certFile,
     ], { stdio: "ignore" });
     const tls = { key: await readFile(keyFile), cert: await readFile(certFile) };
     reportServer = await serve(tls);
     const reportOrigin = `https://127.0.0.1:${reportServer.address().port}`;
     const requests = [];
+    let allowPreflight = false;
     deviceServer = await listen(createTlsServer(tls, (request, response) => {
       requests.push({ url: request.url, method: request.method, headers: request.headers });
-      response.setHeader("Access-Control-Allow-Origin", reportOrigin);
       if (request.method === "OPTIONS") {
+        if (!allowPreflight) return response.writeHead(401).end();
+        if (request.headers.origin !== reportOrigin ||
+            request.headers["access-control-request-method"] !== "GET") {
+          return response.writeHead(403).end();
+        }
+        response.setHeader("Access-Control-Allow-Origin", reportOrigin);
         return response.writeHead(204, {
           "Access-Control-Allow-Methods": "GET",
           "Access-Control-Allow-Headers": "x-f5-auth-token, authorization",
         }).end();
       }
       if (request.method !== "GET") return response.writeHead(405).end();
+      if (!request.headers.authorization && !request.headers["x-f5-auth-token"]) {
+        return response.writeHead(401).end();
+      }
+      if (request.headers.origin === reportOrigin) {
+        response.setHeader("Access-Control-Allow-Origin", reportOrigin);
+      }
       const path = request.url.split("?")[0].slice("/mgmt/tm/".length);
       const kind = path.replaceAll("/", ":");
       const resource = path.split("/").at(-1);
@@ -388,7 +402,21 @@ async function verifyLiveReport(browser) {
       if (origin !== reportOrigin && origin !== deviceOrigin) outside.push(origin);
     });
     await page.goto(`${reportOrigin}/bigip-report-generator/?live`, { waitUntil: "load" });
-    await page.getByLabel("BIG-IP management URL").fill(deviceOrigin);
+    await page.getByLabel("BIG-IP or local proxy URL").fill(deviceOrigin);
+    // A native client can read the endpoint even while its browser preflight
+    // returns 401. APIRequestContext has no browser CORS enforcement.
+    const nativeRead = await context.request.get(`${deviceOrigin}/mgmt/tm/sys/version`, {
+      headers: { "X-F5-Auth-Token": "test-token" },
+    });
+    assert.equal(nativeRead.status(), 200);
+    requests.length = 0;
+    await page.getByLabel("Token", { exact: true }).fill("test-token");
+    await page.getByRole("button", { name: "Read configuration" }).click();
+    await page.locator("#liveStatus").filter({ hasText: "Could not reach BIG-IP." }).waitFor();
+    assert.deepEqual(requests.map(({ method }) => method), ["OPTIONS"]);
+    assert.equal(requests[0].headers["x-f5-auth-token"], undefined);
+    requests.length = 0;
+    allowPreflight = true;
     await page.getByLabel("Token", { exact: true }).fill("test-token");
     await page.getByRole("button", { name: "Read configuration" }).click();
     try {
@@ -425,7 +453,51 @@ async function verifyLiveReport(browser) {
       url.startsWith("/mgmt/tm/") &&
       (method === "OPTIONS" ? !headers.authorization :
         method === "GET" && headers.authorization === `Basic ${Buffer.from("reader:test-password").toString("base64")}`)));
+    const script = join(here, "..", "..", "..", "scripts", "live_report_proxy.py");
+    proxy = spawn("python3", [script, "--upstream", deviceOrigin, "--ca", certFile,
+      "--origin", reportOrigin, "--port", "0"], { stdio: ["ignore", "pipe", "inherit"] });
+    const output = await Promise.race([
+      once(proxy.stdout, "data").then(([data]) => String(data)),
+      once(proxy, "exit").then(([code]) => { throw new Error(`The report proxy exited with status ${code}`); }),
+    ]);
+    const proxyOrigin = /http:\/\/127\.0\.0\.1:\d+/.exec(output)?.[0];
+    assert.ok(proxyOrigin, output);
+
+    requests.length = 0;
+    const rejected = [
+      { path: "/mgmt/tm/sys/version", origin: "https://unrelated.example", method: "GET" },
+      { path: "/mgmt/tm/sys/version?command=save", origin: reportOrigin, method: "GET" },
+      { path: "/mgmt/tm/util/bash", origin: reportOrigin, method: "GET" },
+      { path: "/mgmt/tm/sys/version", origin: reportOrigin, method: "POST" },
+    ];
+    for (const { path, origin, method } of rejected) {
+      const result = await context.request.fetch(proxyOrigin + path, {
+        method, headers: { Origin: origin, "X-F5-Auth-Token": "test-token" },
+      });
+      assert.ok(result.status() >= 400);
+    }
+    assert.deepEqual(requests, []);
+
+    const localPage = await context.newPage();
+    await localPage.goto(`${reportOrigin}/bigip-report-generator/?live`, { waitUntil: "load" });
+    await localPage.getByLabel("BIG-IP or local proxy URL").fill(proxyOrigin);
+    await localPage.getByLabel("Token", { exact: true }).fill("test-token");
+    await localPage.getByRole("button", { name: "Read configuration" }).click();
+    try {
+      await localPage.locator("#liveStatus").filter({ hasText: "Snapshot ready." }).waitFor({ timeout: 40_000 });
+    } catch (error) {
+      throw new Error(await localPage.locator("#liveStatus").textContent(), { cause: error });
+    }
+    assert.equal(requests.length, 8);
+    assert.ok(requests.every(({ method, headers }) =>
+      method === "GET" && headers["x-f5-auth-token"] === "test-token" && !headers.origin));
+    const proxyDownload = localPage.waitForEvent("download", { timeout: 120_000 });
+    await localPage.click("#go");
+    const proxyReport = await readFile(await (await proxyDownload).path(), "utf8");
+    assert.match(proxyReport, /live_listener/);
+    assert.ok(!proxyReport.includes("test-token"));
   } finally {
+    proxy?.kill();
     await context?.close();
     for (const server of [reportServer, deviceServer]) {
       if (server) await new Promise((done) => server.close(done));

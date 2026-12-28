@@ -65,6 +65,7 @@ jobs:
         run: |
           mkdir -p site/bigip-report-generator site/bigip-report-demo
           cp bindings/wasm/dist/index.html site/bigip-report-generator/index.html
+          cp scripts/live_report_proxy.py site/bigip-report-generator/
           cargo run --locked --release -p bigip-report --features cli -- \
             fixtures/report/lab-device-01.ucs \
             fixtures/report/lab-device-02.ucs \

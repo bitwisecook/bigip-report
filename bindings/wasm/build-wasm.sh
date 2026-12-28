@@ -127,7 +127,7 @@ LOGOS = {
 # origin before the first fetch. Generated reports keep their own no-egress CSP.
 CSP = (
     "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; "
-    "style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; "
+    "style-src 'unsafe-inline'; img-src data: blob:; connect-src https: http://127.0.0.1:*; "
     "base-uri 'none'; form-action 'none'"
 )
 offline_policy = """<script>
