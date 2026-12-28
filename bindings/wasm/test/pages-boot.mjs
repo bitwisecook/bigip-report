@@ -351,16 +351,28 @@ async function verifyLiveReport(browser) {
     reportServer = await serve(tls);
     const reportOrigin = `https://127.0.0.1:${reportServer.address().port}`;
     const requests = [];
+    let allowPreflight = false;
     deviceServer = await listen(createTlsServer(tls, (request, response) => {
       requests.push({ url: request.url, method: request.method, headers: request.headers });
-      response.setHeader("Access-Control-Allow-Origin", reportOrigin);
       if (request.method === "OPTIONS") {
+        if (!allowPreflight) return response.writeHead(401).end();
+        if (request.headers.origin !== reportOrigin ||
+            request.headers["access-control-request-method"] !== "GET") {
+          return response.writeHead(403).end();
+        }
+        response.setHeader("Access-Control-Allow-Origin", reportOrigin);
         return response.writeHead(204, {
           "Access-Control-Allow-Methods": "GET",
           "Access-Control-Allow-Headers": "x-f5-auth-token, authorization",
         }).end();
       }
       if (request.method !== "GET") return response.writeHead(405).end();
+      if (!request.headers.authorization && !request.headers["x-f5-auth-token"]) {
+        return response.writeHead(401).end();
+      }
+      if (request.headers.origin === reportOrigin) {
+        response.setHeader("Access-Control-Allow-Origin", reportOrigin);
+      }
       const path = request.url.split("?")[0].slice("/mgmt/tm/".length);
       const kind = path.replaceAll("/", ":");
       const resource = path.split("/").at(-1);
@@ -389,6 +401,20 @@ async function verifyLiveReport(browser) {
     });
     await page.goto(`${reportOrigin}/bigip-report-generator/?live`, { waitUntil: "load" });
     await page.getByLabel("BIG-IP management URL").fill(deviceOrigin);
+    // A native client can read the endpoint even while its browser preflight
+    // returns 401. APIRequestContext has no browser CORS enforcement.
+    const nativeRead = await context.request.get(`${deviceOrigin}/mgmt/tm/sys/version`, {
+      headers: { "X-F5-Auth-Token": "test-token" },
+    });
+    assert.equal(nativeRead.status(), 200);
+    requests.length = 0;
+    await page.getByLabel("Token", { exact: true }).fill("test-token");
+    await page.getByRole("button", { name: "Read configuration" }).click();
+    await page.locator("#liveStatus").filter({ hasText: "Could not reach BIG-IP." }).waitFor();
+    assert.deepEqual(requests.map(({ method }) => method), ["OPTIONS"]);
+    assert.equal(requests[0].headers["x-f5-auth-token"], undefined);
+    requests.length = 0;
+    allowPreflight = true;
     await page.getByLabel("Token", { exact: true }).fill("test-token");
     await page.getByRole("button", { name: "Read configuration" }).click();
     try {
