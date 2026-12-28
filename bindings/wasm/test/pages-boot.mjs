@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 import { createServer } from "node:http";
+import { createServer as createTlsServer } from "node:https";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import {
   basename,
@@ -31,8 +34,8 @@ const types = {
   ".wasm": "application/wasm",
 };
 
-function serve() {
-  const server = createServer((request, response) => {
+function serve(tls) {
+  const handle = (request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     const relative = normalize(decodeURIComponent(url.pathname)).replace(
       /^(?:\.\.[/\\])+/,
@@ -52,7 +55,11 @@ function serve() {
       },
       () => response.writeHead(404).end("not found"),
     );
-  });
+  };
+  return listen(tls ? createTlsServer(tls, handle) : createServer(handle));
+}
+
+function listen(server) {
   return new Promise((resolveServer) =>
     server.listen(0, "127.0.0.1", () => resolveServer(server)),
   );
@@ -312,7 +319,7 @@ provider addresses -kind ipam -used-by {edge} -endpoint ipam.example.test
   await reopened.close();
   await edited.close();
 
-  await verifyLiveReport(context);
+  await verifyLiveReport(browser);
 
   if (problems.length > 0) throw new Error(problems.join("\n"));
   console.log(
@@ -327,63 +334,85 @@ provider addresses -kind ipam -used-by {edge} -endpoint ipam.example.test
   await new Promise((done) => server.close(done));
 }
 
-async function verifyLiveReport(context) {
-  const page = await context.newPage();
-  const reportOrigin = "https://report.example.test";
-  const deviceOrigin = "https://bigip.example.test";
-  const requests = [];
-  await page.route("**/*", async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (url.origin === reportOrigin && request.isNavigationRequest()) {
-      return route.fulfill({ path: join(site, "bigip-report-generator/index.html"), contentType: "text/html" });
+async function verifyLiveReport(browser) {
+  const temp = await mkdtemp(join(tmpdir(), "report-live-browser-"));
+  const keyFile = join(temp, "key.pem");
+  const certFile = join(temp, "cert.pem");
+  let reportServer, deviceServer, context;
+  try {
+    execFileSync("openssl", [
+      "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+      "-subj", "/CN=localhost", "-keyout", keyFile, "-out", certFile,
+    ], { stdio: "ignore" });
+    const tls = { key: await readFile(keyFile), cert: await readFile(certFile) };
+    reportServer = await serve(tls);
+    const reportOrigin = `https://127.0.0.1:${reportServer.address().port}`;
+    const requests = [];
+    deviceServer = await listen(createTlsServer(tls, (request, response) => {
+      requests.push({ url: request.url, method: request.method, headers: request.headers });
+      response.setHeader("Access-Control-Allow-Origin", reportOrigin);
+      if (request.method === "OPTIONS") {
+        return response.writeHead(204, {
+          "Access-Control-Allow-Methods": "GET",
+          "Access-Control-Allow-Headers": "x-f5-auth-token, authorization",
+        }).end();
+      }
+      if (request.method !== "GET") return response.writeHead(405).end();
+      const path = request.url.split("?")[0].slice("/mgmt/tm/".length);
+      const kind = path.replaceAll("/", ":");
+      const resource = path.split("/").at(-1);
+      const items = path === "ltm/virtual" ? [{
+        name: "live_listener",
+        partition: "Common",
+        fullPath: "/Common/live_listener",
+        destination: "/Common/192.0.2.10:443",
+        ipProtocol: "tcp",
+      }] : [];
+      const json = path === "sys/version" ? {
+        entries: { device: { nestedStats: { entries: {
+          Version: { description: "21.1.0.4" },
+          Build: { description: "0.0.3" },
+        } } } },
+      } : { kind: `tm:${kind}:${resource}collectionstate`, items, totalItems: items.length };
+      response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(json));
+    }));
+    const deviceOrigin = `https://127.0.0.1:${deviceServer.address().port}`;
+    context = await browser.newContext({ acceptDownloads: true, ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    const outside = [];
+    page.on("request", (request) => {
+      const origin = new URL(request.url()).origin;
+      if (origin !== reportOrigin && origin !== deviceOrigin) outside.push(origin);
+    });
+    await page.goto(`${reportOrigin}/bigip-report-generator/?live`, { waitUntil: "load" });
+    await page.getByLabel("BIG-IP management URL").fill(deviceOrigin);
+    await page.getByLabel("Token", { exact: true }).fill("test-token");
+    await page.getByRole("button", { name: "Read configuration" }).click();
+    try {
+      await page.locator("#liveStatus").filter({ hasText: "Snapshot ready." }).waitFor({ timeout: 40_000 });
+    } catch (error) {
+      throw new Error(await page.locator("#liveStatus").textContent(), { cause: error });
     }
-    requests.push({ url, method: request.method(), headers: request.headers() });
-    if (url.origin !== deviceOrigin) return route.abort();
-    if (request.method() === "OPTIONS") {
-      return route.fulfill({ status: 204, headers: {
-        "Access-Control-Allow-Origin": reportOrigin,
-        "Access-Control-Allow-Methods": "GET",
-        "Access-Control-Allow-Headers": "x-f5-auth-token, authorization",
-      } });
+    assert.equal(await page.getByLabel("Token", { exact: true }).inputValue(), "");
+    assert.equal(await page.locator("meta[http-equiv=Content-Security-Policy]").last().getAttribute("content"),
+      `connect-src ${deviceOrigin}`);
+    const downloaded = page.waitForEvent("download", { timeout: 120_000 });
+    await page.click("#go");
+    const liveReport = await readFile(await (await downloaded).path(), "utf8");
+    assert.match(liveReport, /live_listener/);
+    assert.match(liveReport, /iControl REST snapshot/);
+    assert.ok(!liveReport.includes("test-token"));
+    assert.deepEqual(outside, []);
+    assert.ok(requests.filter(({ method }) => method === "GET").length >= 8);
+    assert.ok(requests.every(({ url, method, headers }) =>
+      url.startsWith("/mgmt/tm/") &&
+      (method === "OPTIONS" ? !headers["x-f5-auth-token"] :
+        method === "GET" && headers["x-f5-auth-token"] === "test-token")));
+  } finally {
+    await context?.close();
+    for (const server of [reportServer, deviceServer]) {
+      if (server) await new Promise((done) => server.close(done));
     }
-    if (request.method() !== "GET") return route.abort();
-    const path = url.pathname.slice("/mgmt/tm/".length);
-    const kind = path.replaceAll("/", ":");
-    const resource = path.split("/").at(-1);
-    const items = path === "ltm/virtual" ? [{
-      name: "live_listener",
-      partition: "Common",
-      fullPath: "/Common/live_listener",
-      destination: "/Common/192.0.2.10:443",
-      ipProtocol: "tcp",
-    }] : [];
-    const json = path === "sys/version" ? {
-      entries: { device: { nestedStats: { entries: {
-        Version: { description: "21.1.0.4" },
-        Build: { description: "0.0.3" },
-      } } } },
-    } : { kind: `tm:${kind}:${resource}collectionstate`, items, totalItems: items.length };
-    return route.fulfill({ json, headers: { "Access-Control-Allow-Origin": reportOrigin } });
-  });
-  await page.goto(`${reportOrigin}/?live`, { waitUntil: "load" });
-  await page.getByLabel("BIG-IP management URL").fill(deviceOrigin);
-  await page.getByLabel("Token", { exact: true }).fill("test-token");
-  await page.getByRole("button", { name: "Read configuration" }).click();
-  await page.locator("#liveStatus").filter({ hasText: "Snapshot ready." }).waitFor({ timeout: 40_000 });
-  assert.equal(await page.getByLabel("Token", { exact: true }).inputValue(), "");
-  assert.equal(await page.locator("meta[http-equiv=Content-Security-Policy]").last().getAttribute("content"),
-    `connect-src ${deviceOrigin}`);
-  const downloaded = page.waitForEvent("download", { timeout: 120_000 });
-  await page.click("#go");
-  const liveReport = await readFile(await (await downloaded).path(), "utf8");
-  assert.match(liveReport, /live_listener/);
-  assert.match(liveReport, /iControl REST snapshot/);
-  assert.ok(!liveReport.includes("test-token"));
-  assert.ok(requests.filter(({ method }) => method === "GET").length >= 8);
-  assert.ok(requests.every(({ url, method, headers }) =>
-    url.origin === deviceOrigin &&
-    (method === "OPTIONS" ? !headers["x-f5-auth-token"] :
-      method === "GET" && headers["x-f5-auth-token"] === "test-token")));
-  await page.close();
+    await rm(temp, { recursive: true, force: true });
+  }
 }
