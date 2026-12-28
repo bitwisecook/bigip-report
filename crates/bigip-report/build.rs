@@ -41,6 +41,20 @@ fn main() {
             .unwrap_or_default()
     };
     println!("cargo:rustc-env=F5Q_SOURCE_REVISION={revision}");
+    let build = if query_root.join(".git").is_dir() && !query_root.join(".git/shallow").exists() {
+        Command::new("git")
+            .arg("-C")
+            .arg(&query_root)
+            .args(["rev-list", "--count", "HEAD"])
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
+    println!("cargo:rustc-env=F5Q_SOURCE_BUILD={build}");
 
     println!("cargo:rustc-env=GIT_HASH={}", resolve_git_hash(&repo_root));
 

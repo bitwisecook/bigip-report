@@ -301,10 +301,13 @@ pub const ENGINE_VERSION: &str = f5q_query::VERSION;
 #[must_use]
 pub fn engine_build_version() -> String {
     let revision = env!("F5Q_SOURCE_REVISION");
+    let build = env!("F5Q_SOURCE_BUILD");
     if revision.is_empty() || revision == "unknown" {
         ENGINE_VERSION.to_owned()
-    } else {
+    } else if build.is_empty() {
         format!("{ENGINE_VERSION}+g{revision}")
+    } else {
+        format!("{ENGINE_VERSION}-{build}+g{revision}")
     }
 }
 

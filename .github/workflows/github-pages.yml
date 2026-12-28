@@ -37,6 +37,11 @@ jobs:
             git checkout --detach "$GITHUB_SHA"
           fi
       - run: make setup
+      - name: Fetch F5Q history for the rendered engine version
+        run: |
+          if [[ "$(git -C .deps/f5q-rs rev-parse --is-shallow-repository)" == true ]]; then
+            git -C .deps/f5q-rs fetch --unshallow --no-tags origin
+          fi
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           toolchain: stable
