@@ -47,15 +47,15 @@ __STYLES__
     <p id="liveLink" class="hint" hidden><a href="?live">Use a live BIG-IP</a></p>
     <details class="settings-adv" id="liveBigip" hidden>
       <summary>Live BIG-IP · iControl REST</summary>
-      <p class="sub">Your browser connects directly to the BIG-IP address you enter and generates the report locally.
-        Credentials go only to that BIG-IP. This app sends no telemetry and connects to no outside service.
-        The device must be reachable over HTTPS with a trusted certificate and permit this page’s origin
-        to make authenticated cross-origin requests. Allow local network access in the browser if prompted.</p>
+      <p class="sub">Your browser generates the report locally. It connects to the BIG-IP or the local proxy you enter.
+        The proxy forwards credentials to its configured BIG-IP. This app sends no telemetry and connects to no outside service.
+        For a direct connection, the BIG-IP must be reachable over HTTPS with a trusted certificate and permit this page’s origin.
+        Allow local network access in the browser if prompted.</p>
       <p class="sub"><a href="https://github.com/bitwisecook/bigip-report/blob/main/docs/live-report.md"
         target="_blank" rel="noopener noreferrer">Set up or troubleshoot live access</a></p>
       <p class="sub">The report reads the software version, virtual servers, pools and members, nodes, iRules,
         TLS profiles and certificate metadata. These reads occur in sequence. Use a UCS or SCF for wider coverage.</p>
-      <label class="fld" for="liveAddress">BIG-IP management URL</label>
+      <label class="fld" for="liveAddress">BIG-IP or local proxy URL</label>
       <input id="liveAddress" type="url" placeholder="https://bigip.example.net" autocomplete="off">
       <label class="fld" for="liveAuth">Authentication</label>
       <select id="liveAuth">

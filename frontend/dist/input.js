@@ -139,8 +139,9 @@
     } catch {
       throw new Error("Enter a BIG-IP management URL starting with https://.");
     }
-    if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash || url.origin === location.origin) {
-      throw new Error("Enter only the BIG-IP HTTPS management address and optional port.");
+    const loopback = url.protocol === "http:" && url.hostname === "127.0.0.1";
+    if (!loopback && url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash || url.origin === location.origin) {
+      throw new Error("Enter a BIG-IP HTTPS management address or the local report proxy address.");
     }
     return url.origin;
   }
@@ -181,7 +182,7 @@
       const signal = AbortSignal.timeout(2e4);
       let response;
       try {
-        response = await fetch(url, {
+        const options = {
           method: "GET",
           headers,
           credentials: "omit",
@@ -189,7 +190,11 @@
           referrerPolicy: "no-referrer",
           cache: "no-store",
           signal
-        });
+        };
+        if (url.protocol === "http:" && url.hostname === "127.0.0.1") {
+          options.targetAddressSpace = "loopback";
+        }
+        response = await fetch(url, options);
       } catch {
         throw new Error("Could not reach BIG-IP. Check the management address, TLS certificate, and browser cross-origin and local network permissions.");
       }

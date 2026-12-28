@@ -25,6 +25,30 @@ BIG-IP. If your organisation provides a private gateway, the browser connects to
 that gateway and the gateway forwards authenticated reads to its configured
 BIG-IP. Report generation stays in the browser in both modes.
 
+## Use the local Python proxy
+
+Use this option if your browser can reach the lab or VPN but BIG-IP blocks the
+Pages preflight. It needs Python 3.9 or later and uses the Python standard
+library. [Download the helper](https://raw.githubusercontent.com/bitwisecook/bigip-report/main/scripts/live_report_proxy.py)
+and run it from your workstation:
+
+```sh
+python3 live_report_proxy.py --upstream https://bigip.example.net
+```
+
+If BIG-IP uses a private certificate authority, append `--ca ./lab-ca.pem`.
+Use the hostname on the BIG-IP certificate. Leave the command running, open the
+hosted generator, and enter `http://127.0.0.1:8765` in **Use a live BIG-IP**.
+Allow the browser to access apps on your device if it asks, then enter your
+normal BIG-IP credentials and generate the report. Press Ctrl-C to stop the
+proxy when you finish.
+
+The proxy listens on the workstation only. It accepts the generator's read
+requests, forwards them over verified HTTPS to one BIG-IP, and leaves
+authentication to that device. It keeps no credential or configuration logs.
+For a generator hosted on a different HTTPS origin, add
+`--origin https://reports.example.net`.
+
 ## Configure browser access
 
 The hosted generator uses the origin `https://bitwisecook.github.io`. The
