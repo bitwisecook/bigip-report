@@ -452,7 +452,7 @@ const LS_SETTINGS = "f5report-settings";
       ready = true;
       try {
         const v = await backend.engineVersion();
-        if (v) verEl.textContent = "engine v" + v;
+        if (v) verEl.textContent = "v" + v;
       } catch {
         /* ignore */
       }
@@ -465,22 +465,10 @@ const LS_SETTINGS = "f5report-settings";
   passEl.addEventListener("input", () => void probeSecrets());
 
   function utcStamp(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, "0");
-    return (
-      d.getUTCFullYear() +
-      "-" +
-      p(d.getUTCMonth() + 1) +
-      "-" +
-      p(d.getUTCDate()) +
-      " " +
-      p(d.getUTCHours()) +
-      ":" +
-      p(d.getUTCMinutes()) +
-      ":" +
-      p(d.getUTCSeconds()) +
-      " UTC"
-    );
+    const date = new Date();
+    const [day, time] = date.toISOString().split("T");
+    const month = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(date);
+    return `${day.slice(0, 4)}-${month}-${day.slice(8)} ${time.slice(0, 8)} UTC`;
   }
 
   function stampName(): string {

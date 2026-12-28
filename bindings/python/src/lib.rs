@@ -727,6 +727,7 @@ fn build_enrichment(devices_json: &str, architecture_json: &str) -> PyResult<Str
 #[pymodule]
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", f5q_query::VERSION)?;
+    m.add("__build_version__", bigip_report::engine_build_version())?;
     m.add("__package_version__", env!("CARGO_PKG_VERSION"))?;
     m.add("__git_hash__", bigip_report::GIT_HASH)?;
     m.add("__git_describe__", bigip_report::GIT_DESCRIBE)?;

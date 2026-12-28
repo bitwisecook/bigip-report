@@ -297,6 +297,17 @@ fn add_config_diagnostics(
 /// The F5Q engine version embedded in the report header.
 pub const ENGINE_VERSION: &str = f5q_query::VERSION;
 
+/// The linked F5Q crate version and source revision for the rendered credit.
+#[must_use]
+pub fn engine_build_version() -> String {
+    let revision = env!("F5Q_SOURCE_REVISION");
+    if revision.is_empty() || revision == "unknown" {
+        ENGINE_VERSION.to_owned()
+    } else {
+        format!("{ENGINE_VERSION}+g{revision}")
+    }
+}
+
 /// The short git commit hash the generator was built from, stamped by
 /// `build.rs`. `"unknown"` when the build carried no git metadata.
 pub const GIT_HASH: &str = env!("GIT_HASH");
@@ -2475,7 +2486,7 @@ pub fn collect_estate_model(
     let mut model = Map::new();
     model.insert("title".into(), J::String(opts.title.clone()));
     model.insert("secretsShown".into(), J::Bool(show_secrets));
-    model.insert("engine_version".into(), J::String(ENGINE_VERSION.into()));
+    model.insert("engine_version".into(), J::String(engine_build_version()));
     model.insert("git_hash".into(), J::String(GIT_HASH.into()));
     model.insert("version".into(), J::String(GIT_DESCRIBE.into()));
     // Backend badge shown in the footer ("rust" here, "py" from the Python

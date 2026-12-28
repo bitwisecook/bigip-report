@@ -105,6 +105,7 @@ python3 - \
     "$shared/dist/input.js" "$out/bigip_report_wasm.js" \
     "$out/bigip_report_wasm_bg.wasm" "$dist/index.html" "$here/../../assets" <<'PY'
 import base64, os, sys
+from datetime import datetime, timezone
 tmpl_path, css_path, js_path, glue_path, wasm_path, out_path, assets_dir = sys.argv[1:8]
 tmpl = open(tmpl_path, encoding="utf-8").read()
 css = open(css_path, encoding="utf-8").read()
@@ -134,6 +135,7 @@ CSP = (
 )
 # str.replace is a literal replace (not regex), so backslashes/ampersands in the
 # payload are safe.
+tmpl = tmpl.replace("__RENDERED_AT__", datetime.now(timezone.utc).strftime("%Y-%b-%d %H:%M:%S UTC"))
 tmpl = tmpl.replace("__CSP__", CSP)
 tmpl = tmpl.replace("__STYLES__", "<style>" + css + "</style>")
 tmpl = tmpl.replace("__WASM_PAYLOAD__", payload)
