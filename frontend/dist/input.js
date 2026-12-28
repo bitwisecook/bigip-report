@@ -2,6 +2,132 @@
 // Generated from frontend/src — DO NOT EDIT; edit the .ts source.
 "use strict";
 (() => {
+  // src/vex/advisory-rules-editor.ts
+  var MAX_RULES_BYTES = 1024 * 1024;
+  var SIZE_ERROR = "The advisory rules exceed the 1 MiB limit.";
+  function advisoryRulesEditor(backend, byId2) {
+    const target = byId2("vexRulesTarget");
+    const open = byId2("vexRulesOpen");
+    const editor = byId2("vexRulesEditor");
+    const input = byId2("vexRules");
+    const highlight = byId2("vexRulesHighlight");
+    const clear = byId2("vexRulesClear");
+    const picker = byId2("vexRulesFile");
+    const status = byId2("vexRulesStatus");
+    let fileRevision = 0;
+    let reading = false;
+    let timer;
+    let request;
+    function reveal() {
+      open.hidden = true;
+      editor.hidden = false;
+      clear.hidden = false;
+      input.focus();
+    }
+    function syncScroll() {
+      highlight.scrollTop = input.scrollTop;
+      highlight.scrollLeft = input.scrollLeft;
+    }
+    function updateHighlight() {
+      clearTimeout(timer);
+      request?.abort();
+      editor.classList.remove("highlighted");
+      highlight.replaceChildren();
+      const source = input.value;
+      if (!source.trim()) return;
+      if (new TextEncoder().encode(source).length > MAX_RULES_BYTES) {
+        status.textContent = SIZE_ERROR;
+        return;
+      }
+      const controller = new AbortController();
+      request = controller;
+      timer = setTimeout(async () => {
+        try {
+          const html = await backend.highlightAdvisoryJson(source, controller.signal);
+          if (!html || controller.signal.aborted) return;
+          highlight.innerHTML = html;
+          editor.classList.add("highlighted");
+          syncScroll();
+        } catch {
+        }
+      }, 140);
+    }
+    async function load(files) {
+      if (!files?.length) return;
+      const revision = ++fileRevision;
+      reading = false;
+      try {
+        if (files.length !== 1) throw new Error("Choose one advisory rules file.");
+        const file = files[0];
+        if (file.size > MAX_RULES_BYTES) throw new Error(SIZE_ERROR);
+        reading = true;
+        status.textContent = "Reading advisory rules\u2026";
+        const source = await file.text();
+        if (revision !== fileRevision) return;
+        if (!source.trim()) throw new Error("The advisory rules file is empty.");
+        input.value = source;
+        status.textContent = file.name;
+        reveal();
+        updateHighlight();
+      } catch (error) {
+        if (revision === fileRevision) {
+          status.textContent = error instanceof Error ? error.message : "Could not read the file.";
+        }
+      } finally {
+        if (revision === fileRevision) reading = false;
+      }
+    }
+    open.addEventListener("click", reveal);
+    byId2("vexRulesChoose").addEventListener("click", () => picker.click());
+    picker.addEventListener("change", () => {
+      void load(picker.files);
+      picker.value = "";
+    });
+    clear.addEventListener("click", () => {
+      ++fileRevision;
+      reading = false;
+      input.value = "";
+      status.textContent = "";
+      updateHighlight();
+      editor.hidden = true;
+      clear.hidden = true;
+      open.hidden = false;
+      open.focus();
+    });
+    input.addEventListener("input", () => {
+      ++fileRevision;
+      reading = false;
+      status.textContent = "";
+      updateHighlight();
+    });
+    input.addEventListener("scroll", syncScroll, { passive: true });
+    target.addEventListener("dragover", (event) => {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      target.classList.add("drag");
+    });
+    target.addEventListener("dragleave", (event) => {
+      if (!(event.relatedTarget instanceof Node) || !target.contains(event.relatedTarget)) {
+        target.classList.remove("drag");
+      }
+    });
+    target.addEventListener("drop", (event) => {
+      target.classList.remove("drag");
+      if (!event.dataTransfer?.files.length) return;
+      event.preventDefault();
+      void load(event.dataTransfer.files);
+    });
+    return {
+      value() {
+        if (reading) throw new Error("Wait for the advisory rules file to load.");
+        if (new TextEncoder().encode(input.value).length > MAX_RULES_BYTES) {
+          throw new Error(SIZE_ERROR);
+        }
+        return input.value.trim() ? input.value : void 0;
+      }
+    };
+  }
+
   // src/arch/guide.ts
   var DSL_GUIDE = `# Start with the BIG-IP Control estate header.
 estate checkout
@@ -54,6 +180,11 @@ custom report/nat-map translations -labels {file nat.csv}
     async engineVersion() {
       await this.initPromise;
       return this.wasm.engine_version();
+    }
+    async highlightAdvisoryJson(source, signal) {
+      await this.initPromise;
+      signal.throwIfAborted();
+      return this.wasm.highlight_advisory_json(source);
     }
     async extractAll(files, passphrase) {
       return Promise.all(
@@ -148,6 +279,16 @@ custom report/nat-map translations -labels {file nat.csv}
         return "";
       }
     }
+    async highlightAdvisoryJson(source, signal) {
+      const response = await fetch(`${this.base}/highlight-advisory-json`, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        body: source,
+        signal
+      });
+      if (!response.ok) return void 0;
+      return await response.json() ?? void 0;
+    }
     form(files, opts) {
       const fd = new FormData();
       for (const f of files) fd.append("files", f, f.name);
@@ -192,6 +333,9 @@ custom report/nat-map translations -labels {file nat.csv}
       return this.fail();
     }
     engineVersion() {
+      return this.fail();
+    }
+    highlightAdvisoryJson() {
       return this.fail();
     }
     probe() {
@@ -252,7 +396,6 @@ custom report/nat-map translations -labels {file nat.csv}
     const passNote = byId("passNote");
     const titleEl = byId("title");
     const consoleEl = byId("console");
-    const vexRulesEl = byId("vexRules");
     const vexCompleteEl = byId("vexComplete");
     const resultEl = byId("result");
     const openTab = byId("openTab");
@@ -272,6 +415,7 @@ custom report/nat-map translations -labels {file nat.csv}
     let ready = false;
     const encState = /* @__PURE__ */ new WeakMap();
     const backend = selectBackend();
+    const advisoryRules = advisoryRulesEditor(backend, byId);
     manifestEl.placeholder = DSL_GUIDE;
     function buildManifest() {
       const raw = manifestEl.value.trim();
@@ -667,12 +811,6 @@ custom report/nat-map translations -labels {file nat.csv}
       }, 30);
     });
     async function run() {
-      const advisoryFile = vexRulesEl.files?.[0];
-      if (advisoryFile && advisoryFile.size > 1024 * 1024) {
-        throw new Error("Choose an advisory rules file smaller than 1 MB.");
-      }
-      const vexRules = await advisoryFile?.text();
-      if (advisoryFile && !vexRules?.trim()) throw new Error("The advisory rules file is empty.");
       const opts = {
         passphrase: passGroup.style.display === "none" ? "" : passEl.value,
         masterKey: mkuGroup.style.display === "none" ? "" : byId("mku").value.trim(),
@@ -682,7 +820,7 @@ custom report/nat-map translations -labels {file nat.csv}
         generatedAt: utcStamp(),
         reportId: reportId(),
         settings: currentSettings(),
-        vexRules,
+        vexRules: advisoryRules.value(),
         vexComplete: vexCompleteEl.checked,
         showSecrets: byId("showSecrets").checked
       };

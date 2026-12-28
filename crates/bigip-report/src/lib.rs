@@ -32,6 +32,7 @@ mod crypt;
 pub mod enrich;
 mod forensics;
 mod graph;
+mod highlight;
 mod jutil;
 mod lifecycle;
 mod markdown;
@@ -43,6 +44,7 @@ mod security;
 mod services;
 mod tls;
 
+pub use highlight::highlight_advisory_json;
 pub use tcl_lexer::highlight_tcl;
 
 pub use certs::certificate_file_members;

@@ -146,7 +146,7 @@ def _upload_basename(filename: str | None) -> str:
 # ---- request handling ------------------------------------------------------
 
 _GET_ROUTES = {"/", "/index.html", "/version", "/manual"}
-_POST_ROUTES = {"/probe", "/generate", "/architecture", "/enrich"}
+_POST_ROUTES = {"/probe", "/generate", "/architecture", "/enrich", "/highlight-advisory-json"}
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 
 
@@ -192,7 +192,7 @@ class _Handler(BaseHTTPRequestHandler):
     ):
         self._send(code, text.encode("utf-8"), ctype, extra)
 
-    def _read_body(self) -> bytes:
+    def _read_body(self, max_bytes: int | None = None) -> bytes:
         lengths = self.headers.get_all("Content-Length", [])
         if (
             self.headers.get_all("Transfer-Encoding")
@@ -201,6 +201,8 @@ class _Handler(BaseHTTPRequestHandler):
         ):
             raise ValueError("invalid Content-Length")
         length = int(lengths[0])
+        if max_bytes is not None and length > max_bytes:
+            raise ValueError("The advisory rules exceed the 1 MiB limit.")
         body = self.rfile.read(length)
         if len(body) != length:
             raise ValueError("incomplete request body")
@@ -310,6 +312,13 @@ class _Handler(BaseHTTPRequestHandler):
             types = self.headers.get_all("Content-Type", [])
             if len(types) != 1:
                 raise ValueError("invalid Content-Type")
+            if route == "/highlight-advisory-json":
+                if types[0] != "text/plain; charset=utf-8":
+                    raise ValueError("Expected UTF-8 advisory rules text.")
+                source = self._read_body(max_bytes=1024 * 1024).decode("utf-8")
+                highlighted = _engine.highlight_advisory_json(source)
+                self._text(200, json.dumps(highlighted), "application/json")
+                return
             parts = _parse_multipart(self._read_body(), types[0])
             fields = self._fields(parts)
             if route == "/probe":

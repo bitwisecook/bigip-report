@@ -114,7 +114,22 @@ __STYLES__
       <summary>CVE applicability (VEX)</summary>
       <p class="sub">Use the bundled advisories or choose a reviewed rules file. Add and review statements in the generated report’s Security panel.</p>
       <label class="fld" for="vexRules">Advisory rules JSON <span class="hint">Optional</span></label>
-      <input type="file" id="vexRules" accept=".json,application/json">
+      <div id="vexRulesTarget">
+        <button type="button" class="drop rules-drop" id="vexRulesOpen" aria-controls="vexRulesEditor">
+          Drop a JSON file here or click to paste JSON
+        </button>
+        <div class="rules-editor" id="vexRulesEditor" hidden>
+          <pre id="vexRulesHighlight" aria-hidden="true"></pre>
+          <textarea id="vexRules" rows="8" spellcheck="false" autocapitalize="off"
+            autocomplete="off" wrap="off" aria-describedby="vexRulesStatus"></textarea>
+        </div>
+      </div>
+      <div class="arch-adv-actions">
+        <button class="ghost" type="button" id="vexRulesChoose">Choose JSON file</button>
+        <button class="ghost" type="button" id="vexRulesClear" hidden>Clear</button>
+        <input type="file" id="vexRulesFile" accept=".json,application/json" hidden>
+      </div>
+      <p class="hint" id="vexRulesStatus" role="status"></p>
       <label class="check"><input type="checkbox" id="vexComplete"> Every device snapshot includes all configuration required by the rules</label>
     </details>
 

@@ -18,6 +18,11 @@
 
 use wasm_bindgen::prelude::*;
 
+#[wasm_bindgen]
+pub fn highlight_advisory_json(source: &str) -> Option<String> {
+    bigip_report::highlight_advisory_json(source)
+}
+
 use bigip_archive::{UcsError, is_pgp_bytes, is_ucs_bytes, ucs_archive_to_scf};
 use bigip_conf::vex::{Coverage, Rules, bundled_rules};
 use bigip_report::{
