@@ -399,18 +399,32 @@ async function verifyLiveReport(browser) {
     assert.equal(await page.getByLabel("Token", { exact: true }).inputValue(), "");
     assert.equal(await page.locator("meta[http-equiv=Content-Security-Policy]").last().getAttribute("content"),
       `connect-src ${deviceOrigin}`);
+    const tokenRequests = requests.splice(0);
+    assert.ok(tokenRequests.filter(({ method }) => method === "GET").length >= 8);
+    assert.ok(tokenRequests.every(({ url, method, headers }) =>
+      url.startsWith("/mgmt/tm/") &&
+      (method === "OPTIONS" ? !headers["x-f5-auth-token"] :
+        method === "GET" && headers["x-f5-auth-token"] === "test-token")));
+
+    await page.getByLabel("Authentication").selectOption("basic");
+    await page.getByLabel("Username", { exact: true }).fill("reader");
+    await page.getByLabel("Password", { exact: true }).fill("test-password");
+    await page.getByRole("button", { name: "Read configuration" }).click();
+    await page.locator("#liveStatus").filter({ hasText: "Snapshot ready." }).waitFor();
+    assert.equal(await page.getByLabel("Password", { exact: true }).inputValue(), "");
     const downloaded = page.waitForEvent("download", { timeout: 120_000 });
     await page.click("#go");
     const liveReport = await readFile(await (await downloaded).path(), "utf8");
     assert.match(liveReport, /live_listener/);
     assert.match(liveReport, /iControl REST snapshot/);
     assert.ok(!liveReport.includes("test-token"));
+    assert.ok(!liveReport.includes("test-password"));
     assert.deepEqual(outside, []);
     assert.ok(requests.filter(({ method }) => method === "GET").length >= 8);
     assert.ok(requests.every(({ url, method, headers }) =>
       url.startsWith("/mgmt/tm/") &&
-      (method === "OPTIONS" ? !headers["x-f5-auth-token"] :
-        method === "GET" && headers["x-f5-auth-token"] === "test-token")));
+      (method === "OPTIONS" ? !headers.authorization :
+        method === "GET" && headers.authorization === `Basic ${Buffer.from("reader:test-password").toString("base64")}`)));
   } finally {
     await context?.close();
     for (const server of [reportServer, deviceServer]) {
