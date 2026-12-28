@@ -121,21 +121,26 @@ LOGOS = {
     "__LOGO_TCL_LSP__": "logo-tcl-lsp.svg",
     "__LOGO_TCL_LSP_DARK__": "logo-tcl-lsp-dark.svg",
 }
-# The standalone in-browser app is fully self-contained: forbid ALL network
-# egress so nothing it reads can ever be uploaded (`connect-src 'none'`). The
-# allowances cover only the inlined machinery — inline scripts/styles, wasm
-# instantiation, data/blob images and blob downloads. Mirrors the CSP baked into
-# the generated report; the f5report server page instead uses `connect-src
-# 'self'` (see web.py), the only difference.
+# Offline mode blocks all connections before the builder runs. Live mode
+# starts with HTTPS only and adds a second policy for the selected BIG-IP
+# origin before the first fetch. Generated reports keep their own no-egress CSP.
 CSP = (
     "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; "
-    "style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; "
+    "style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; "
     "base-uri 'none'; form-action 'none'"
 )
+offline_policy = """<script>
+if (location.protocol !== "https:" || !new URLSearchParams(location.search).has("live")) {
+  const policy = document.createElement("meta");
+  policy.httpEquiv = "Content-Security-Policy";
+  policy.content = "connect-src 'none'";
+  document.head.append(policy);
+}
+</script>"""
 # str.replace is a literal replace (not regex), so backslashes/ampersands in the
 # payload are safe.
 tmpl = tmpl.replace("__CSP__", CSP)
-tmpl = tmpl.replace("__STYLES__", "<style>" + css + "</style>")
+tmpl = tmpl.replace("__STYLES__", offline_policy + "<style>" + css + "</style>")
 tmpl = tmpl.replace("__WASM_PAYLOAD__", payload)
 tmpl = tmpl.replace("__INPUT_JS__", "<script>" + js + "</script>")
 for tok, name in LOGOS.items():

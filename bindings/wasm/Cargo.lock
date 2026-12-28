@@ -389,9 +389,14 @@ dependencies = [
 name = "bigip-report-wasm"
 version = "0.1.0"
 dependencies = [
+ "bigip-adaptor",
  "bigip-archive",
  "bigip-conf",
+ "bigip-driver-rest",
  "bigip-report",
+ "bigip-transport",
+ "f5q-query",
+ "serde",
  "serde_json",
  "wasm-bindgen",
 ]

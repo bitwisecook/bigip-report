@@ -134,16 +134,29 @@ try {
     mimeType: "text/plain",
     buffer: Buffer.from([source, ...regexRule, ...searchRule, ...searchGroup, ""].join("\n")),
   });
-  await page.setInputFiles("#vexRules", {
-    name: "advisories.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify([{
-      id: "CVE-2099-0001",
-      advisory: "https://example.com/advisory",
-      affected: [{ min: "16.1.0", before: "16.1.4" }],
-      requires: [{ kind: "module_provisioned", module: "ltm" }],
-    }])),
-  });
+  await page.getByText("CVE applicability (VEX)", { exact: true }).click();
+  await page.getByRole("button", { name: /click to paste JSON/ }).press("Enter");
+  await page.locator("#vexRules").fill('{"note":"<img src=malicious>","enabled":true}');
+  await page.locator("#vexRulesHighlight span").first().waitFor();
+  assert.equal(await page.locator("#vexRulesHighlight img").count(), 0);
+  assert.match(await page.locator("#vexRulesHighlight").textContent(), /<img src=malicious>/);
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  assert.ok(await page.locator("#vexRules").isHidden());
+
+  const rules = JSON.stringify([{
+    id: "CVE-2099-0001",
+    advisory: "https://example.com/advisory",
+    affected: [{ min: "16.1.0", before: "16.1.4" }],
+    requires: [{ kind: "module_provisioned", module: "ltm" }],
+  }]);
+  const transfer = await page.evaluateHandle((value) => {
+    const data = new DataTransfer();
+    data.items.add(new File([value], "advisories.json", { type: "application/json" }));
+    return data;
+  }, rules);
+  await page.locator("#vexRulesOpen").dispatchEvent("drop", { dataTransfer: transfer });
+  await page.getByRole("status").filter({ hasText: "advisories.json" }).waitFor();
+  assert.equal(await page.locator("#vexRules").inputValue(), rules);
   await page.waitForFunction(
     () =>
       !(document.querySelector("#go") instanceof HTMLButtonElement) ||
@@ -299,6 +312,8 @@ provider addresses -kind ipam -used-by {edge} -endpoint ipam.example.test
   await reopened.close();
   await edited.close();
 
+  await verifyLiveReport(context);
+
   if (problems.length > 0) throw new Error(problems.join("\n"));
   console.log(
     `BIG-IP report generator generated ${download.suggestedFilename()} from a config fixture (${version})`,
@@ -310,4 +325,65 @@ provider addresses -kind ipam -used-by {edge} -endpoint ipam.example.test
   await context.close();
   await browser.close();
   await new Promise((done) => server.close(done));
+}
+
+async function verifyLiveReport(context) {
+  const page = await context.newPage();
+  const reportOrigin = "https://report.example.test";
+  const deviceOrigin = "https://bigip.example.test";
+  const requests = [];
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin === reportOrigin && request.isNavigationRequest()) {
+      return route.fulfill({ path: join(site, "bigip-report-generator/index.html"), contentType: "text/html" });
+    }
+    requests.push({ url, method: request.method(), headers: request.headers() });
+    if (url.origin !== deviceOrigin) return route.abort();
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: {
+        "Access-Control-Allow-Origin": reportOrigin,
+        "Access-Control-Allow-Methods": "GET",
+        "Access-Control-Allow-Headers": "x-f5-auth-token, authorization",
+      } });
+    }
+    if (request.method() !== "GET") return route.abort();
+    const path = url.pathname.slice("/mgmt/tm/".length);
+    const kind = path.replaceAll("/", ":");
+    const resource = path.split("/").at(-1);
+    const items = path === "ltm/virtual" ? [{
+      name: "live_listener",
+      partition: "Common",
+      fullPath: "/Common/live_listener",
+      destination: "/Common/192.0.2.10:443",
+      ipProtocol: "tcp",
+    }] : [];
+    const json = path === "sys/version" ? {
+      entries: { device: { nestedStats: { entries: {
+        Version: { description: "21.1.0.4" },
+        Build: { description: "0.0.3" },
+      } } } },
+    } : { kind: `tm:${kind}:${resource}collectionstate`, items, totalItems: items.length };
+    return route.fulfill({ json, headers: { "Access-Control-Allow-Origin": reportOrigin } });
+  });
+  await page.goto(`${reportOrigin}/?live`, { waitUntil: "load" });
+  await page.getByLabel("BIG-IP management URL").fill(deviceOrigin);
+  await page.getByLabel("Token", { exact: true }).fill("test-token");
+  await page.getByRole("button", { name: "Read configuration" }).click();
+  await page.locator("#liveStatus").filter({ hasText: "Snapshot ready." }).waitFor({ timeout: 40_000 });
+  assert.equal(await page.getByLabel("Token", { exact: true }).inputValue(), "");
+  assert.equal(await page.locator("meta[http-equiv=Content-Security-Policy]").last().getAttribute("content"),
+    `connect-src ${deviceOrigin}`);
+  const downloaded = page.waitForEvent("download", { timeout: 120_000 });
+  await page.click("#go");
+  const liveReport = await readFile(await (await downloaded).path(), "utf8");
+  assert.match(liveReport, /live_listener/);
+  assert.match(liveReport, /iControl REST snapshot/);
+  assert.ok(!liveReport.includes("test-token"));
+  assert.ok(requests.filter(({ method }) => method === "GET").length >= 8);
+  assert.ok(requests.every(({ url, method, headers }) =>
+    url.origin === deviceOrigin &&
+    (method === "OPTIONS" ? !headers["x-f5-auth-token"] :
+      method === "GET" && headers["x-f5-auth-token"] === "test-token")));
+  await page.close();
 }

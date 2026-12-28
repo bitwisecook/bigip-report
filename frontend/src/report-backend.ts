@@ -1,3 +1,5 @@
+import { collectLiveConfiguration, type LiveRestCodec, type LiveCredentials } from "./pages/live-bigip";
+
 // tcl-lsp — a language server and toolchain for Tcl
 // SPDX-License-Identifier: MIT
 //
@@ -72,7 +74,7 @@ export interface ReportBackend {
 }
 
 // The wasm-bindgen (no-modules) global the report generator exposes.
-interface WasmBindgen {
+interface WasmBindgen extends LiveRestCodec {
   (init: Uint8Array): Promise<unknown>;
   engine_version(): string;
   highlight_advisory_json(source: string): string | undefined;
@@ -126,6 +128,11 @@ export class WasmBackend implements ReportBackend {
     await this.initPromise;
     signal.throwIfAborted();
     return this.wasm.highlight_advisory_json(source);
+  }
+
+  async collectLive(origin: string, credentials: LiveCredentials): Promise<{ source: File; missing: string[] }> {
+    await this.initPromise;
+    return collectLiveConfiguration(this.wasm, origin, credentials);
   }
 
   private async extractAll(files: File[], passphrase: string): Promise<ExtractedSource[]> {

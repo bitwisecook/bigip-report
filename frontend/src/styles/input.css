@@ -167,3 +167,16 @@ footer a { color: var(--accent); }
   .rules-editor.highlighted pre { display: none; }
   .rules-editor.highlighted textarea { color: CanvasText; caret-color: CanvasText; }
 }
+
+#liveBigip input[type=url],
+#liveBigip select {
+  width: 100%;
+  padding: .55rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+#liveBigip .fld { margin-top: .65rem; }
+#liveBigip .arch-adv-actions { align-items: center; }

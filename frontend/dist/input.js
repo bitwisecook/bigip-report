@@ -128,6 +128,123 @@
     };
   }
 
+  // src/pages/live-bigip.ts
+  var MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+  var MAX_CAPTURE_BYTES = 64 * 1024 * 1024;
+  var MAX_REQUESTS = 256;
+  function managementOrigin(value) {
+    let url;
+    try {
+      url = new URL(value.trim());
+    } catch {
+      throw new Error("Enter a BIG-IP management URL starting with https://.");
+    }
+    if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash || url.origin === location.origin) {
+      throw new Error("Enter only the BIG-IP HTTPS management address and optional port.");
+    }
+    return url.origin;
+  }
+  function restrictConnections(source) {
+    const policy = document.createElement("meta");
+    policy.httpEquiv = "Content-Security-Policy";
+    policy.content = `connect-src ${source}`;
+    document.head.append(policy);
+  }
+  function requestHeaders(credentials) {
+    const headers = new Headers({ Accept: "application/json" });
+    if ("token" in credentials) {
+      if (!credentials.token || /[^\x21-\x7e]/.test(credentials.token)) {
+        throw new Error("Enter a valid BIG-IP iControl REST token.");
+      }
+      headers.set("X-F5-Auth-Token", credentials.token);
+    } else {
+      if (!credentials.username || credentials.username.includes(":") || !credentials.password) {
+        throw new Error("Enter the username and password of a local BIG-IP account.");
+      }
+      const bytes = new TextEncoder().encode(`${credentials.username}:${credentials.password}`);
+      let basic = "";
+      for (const byte of bytes) basic += String.fromCharCode(byte);
+      headers.set("Authorization", `Basic ${btoa(basic)}`);
+    }
+    return headers;
+  }
+  async function collectLiveConfiguration(codec, origin, credentials) {
+    const headers = requestHeaders(credentials);
+    let requested = 0;
+    let received = 0;
+    async function get(path) {
+      const url = new URL(path, origin);
+      if (!path.startsWith("/mgmt/tm/") || url.origin !== origin || !url.pathname.startsWith("/mgmt/tm/") || url.hash) {
+        throw new Error("The driver requested a URL outside the selected BIG-IP management API.");
+      }
+      if (++requested > MAX_REQUESTS) throw new Error("This device exceeds the live request limit. Use an SCF or UCS file.");
+      const signal = AbortSignal.timeout(2e4);
+      let response;
+      try {
+        response = await fetch(url, {
+          method: "GET",
+          headers,
+          credentials: "omit",
+          redirect: "error",
+          referrerPolicy: "no-referrer",
+          cache: "no-store",
+          signal
+        });
+      } catch {
+        throw new Error("Could not reach BIG-IP. Check the management address, TLS certificate, and browser cross-origin and local network permissions.");
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(`BIG-IP refused the read (HTTP ${response.status}). Check the credentials and read permissions.`);
+      }
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder("utf-8", { fatal: true });
+      let body = "";
+      let size = 0;
+      if (reader) {
+        for (; ; ) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          received += value.byteLength;
+          if (size > MAX_RESPONSE_BYTES || received > MAX_CAPTURE_BYTES) {
+            await reader.cancel();
+            throw new Error("The live configuration exceeds the browser capture limit. Use an SCF or UCS file.");
+          }
+          body += decoder.decode(value, { stream: true });
+        }
+        body += decoder.decode();
+      }
+      return { status: response.status, body };
+    }
+    const version = await get("/mgmt/tm/sys/version");
+    if (version.status !== 200) throw new Error(`BIG-IP version read failed (HTTP ${version.status}).`);
+    const text = [`#TMSH-VERSION: ${codec.live_rest_version(version.body)}
+`];
+    const missing = [];
+    const kinds = JSON.parse(codec.live_rest_kinds());
+    for (const kind of kinds) {
+      const replies = /* @__PURE__ */ Object.create(null);
+      for (; ; ) {
+        const step = JSON.parse(codec.live_rest_step(kind, JSON.stringify(replies)));
+        if ("text" in step) {
+          text.push(step.text);
+          break;
+        }
+        if ("unavailable" in step) {
+          missing.push(kind);
+          break;
+        }
+        if (step.next in replies) throw new Error("The driver requested the same page twice.");
+        replies[step.next] = await get(step.next);
+      }
+    }
+    if (missing.length === kinds.length) {
+      throw new Error("BIG-IP did not provide any of the object types in the live report.");
+    }
+    const host = new URL(origin).host.replace(/[^a-zA-Z0-9._-]/g, "_");
+    return { source: new File(text, `live-${host}.scf`, { type: "text/plain" }), missing };
+  }
+
   // src/arch/guide.ts
   var DSL_GUIDE = `# Start with the BIG-IP Control estate header.
 estate checkout
@@ -185,6 +302,10 @@ custom report/nat-map translations -labels {file nat.csv}
       await this.initPromise;
       signal.throwIfAborted();
       return this.wasm.highlight_advisory_json(source);
+    }
+    async collectLive(origin, credentials) {
+      await this.initPromise;
+      return collectLiveConfiguration(this.wasm, origin, credentials);
     }
     async extractAll(files, passphrase) {
       return Promise.all(
@@ -416,6 +537,62 @@ custom report/nat-map translations -labels {file nat.csv}
     const encState = /* @__PURE__ */ new WeakMap();
     const backend = selectBackend();
     const advisoryRules = advisoryRulesEditor(backend, byId);
+    const liveSnapshots = /* @__PURE__ */ new WeakMap();
+    if (backend instanceof WasmBackend && location.protocol === "https:") {
+      const liveMode = new URLSearchParams(location.search).has("live");
+      if (liveMode) {
+        const panel = byId("liveBigip");
+        const address = byId("liveAddress");
+        const auth = byId("liveAuth");
+        const token = byId("liveToken");
+        const user = byId("liveUser");
+        const password = byId("livePassword");
+        const read = byId("liveRead");
+        const status = byId("liveStatus");
+        let allowedOrigin;
+        byId("privacyOffline").hidden = true;
+        byId("privacyLive").hidden = false;
+        panel.hidden = false;
+        panel.open = true;
+        backend.ready().then(() => {
+          read.disabled = false;
+        }).catch(() => void 0);
+        auth.addEventListener("change", () => {
+          byId("liveTokenFields").hidden = auth.value !== "token";
+          byId("liveBasicFields").hidden = auth.value !== "basic";
+          token.value = "";
+          password.value = "";
+        });
+        read.addEventListener("click", async () => {
+          read.disabled = true;
+          try {
+            const origin = managementOrigin(address.value);
+            if (!allowedOrigin) {
+              restrictConnections(origin);
+              allowedOrigin = origin;
+              address.readOnly = true;
+            }
+            const credentials = auth.value === "token" ? { token: token.value.trim() } : { username: user.value.trim(), password: password.value };
+            token.value = "";
+            user.value = "";
+            password.value = "";
+            status.textContent = "Reading BIG-IP configuration\u2026";
+            const { source, missing } = await backend.collectLive(origin, credentials);
+            files = files.filter((file) => !liveSnapshots.has(file));
+            liveSnapshots.set(source, missing);
+            addFiles([source]);
+            vexCompleteEl.checked = false;
+            status.textContent = missing.length ? `Snapshot ready. Unavailable object types: ${missing.join(", ")}.` : "Snapshot ready. Select Generate report.";
+          } catch (error) {
+            status.textContent = error instanceof Error ? error.message : "The BIG-IP read failed.";
+          } finally {
+            read.disabled = false;
+          }
+        });
+      } else {
+        byId("liveLink").hidden = false;
+      }
+    }
     manifestEl.placeholder = DSL_GUIDE;
     function buildManifest() {
       const raw = manifestEl.value.trim();
@@ -811,6 +988,16 @@ custom report/nat-map translations -labels {file nat.csv}
       }, 30);
     });
     async function run() {
+      const settings = currentSettings();
+      const liveSources = files.filter((file) => liveSnapshots.has(file));
+      if (liveSources.length) {
+        const missing = liveSources.flatMap((file) => liveSnapshots.get(file) ?? []);
+        const scope = "This report includes an iControl REST snapshot. It covers the software version, virtual servers, pools and members, nodes, iRules, TLS profiles and certificate metadata. The reads took place in sequence.";
+        const gaps = missing.length ? ` Unavailable object types: ${missing.join(", ")}.` : "";
+        settings.frontMatter = `${scope}${gaps}
+
+${settings.frontMatter ?? ""}`;
+      }
       const opts = {
         passphrase: passGroup.style.display === "none" ? "" : passEl.value,
         masterKey: mkuGroup.style.display === "none" ? "" : byId("mku").value.trim(),
@@ -819,9 +1006,9 @@ custom report/nat-map translations -labels {file nat.csv}
         manifest: buildManifest(),
         generatedAt: utcStamp(),
         reportId: reportId(),
-        settings: currentSettings(),
+        settings,
         vexRules: advisoryRules.value(),
-        vexComplete: vexCompleteEl.checked,
+        vexComplete: !liveSources.length && vexCompleteEl.checked,
         showSecrets: byId("showSecrets").checked
       };
       const res = await backend.generate(files, opts);

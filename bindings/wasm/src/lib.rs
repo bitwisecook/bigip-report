@@ -18,6 +18,8 @@
 
 use wasm_bindgen::prelude::*;
 
+mod live;
+
 #[wasm_bindgen]
 pub fn highlight_advisory_json(source: &str) -> Option<String> {
     bigip_report::highlight_advisory_json(source)

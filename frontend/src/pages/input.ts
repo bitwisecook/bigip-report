@@ -9,6 +9,7 @@
 // prettier-ignore-file is not used — this is hand-maintained typed code.
 
 import { advisoryRulesEditor } from "../vex/advisory-rules-editor";
+import { managementOrigin, restrictConnections } from "./live-bigip";
 import { DSL_GUIDE, estateWord } from "../arch/guide";
 import {
   GenerateOptions,
@@ -16,6 +17,7 @@ import {
   ReportBackend,
   ReportSettings,
   selectBackend,
+  WasmBackend,
 } from "../report-backend";
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -74,6 +76,65 @@ const LS_SETTINGS = "f5report-settings";
 
   const backend: ReportBackend = selectBackend();
   const advisoryRules = advisoryRulesEditor(backend, byId);
+
+  const liveSnapshots = new WeakMap<File, string[]>();
+  if (backend instanceof WasmBackend && location.protocol === "https:") {
+    const liveMode = new URLSearchParams(location.search).has("live");
+    if (liveMode) {
+      const panel = byId<HTMLDetailsElement>("liveBigip");
+      const address = byId<HTMLInputElement>("liveAddress");
+      const auth = byId<HTMLSelectElement>("liveAuth");
+      const token = byId<HTMLInputElement>("liveToken");
+      const user = byId<HTMLInputElement>("liveUser");
+      const password = byId<HTMLInputElement>("livePassword");
+      const read = byId<HTMLButtonElement>("liveRead");
+      const status = byId("liveStatus");
+      let allowedOrigin: string | undefined;
+      byId("privacyOffline").hidden = true;
+      byId("privacyLive").hidden = false;
+      panel.hidden = false;
+      panel.open = true;
+      backend.ready().then(() => { read.disabled = false; }).catch(() => undefined);
+      auth.addEventListener("change", () => {
+        byId("liveTokenFields").hidden = auth.value !== "token";
+        byId("liveBasicFields").hidden = auth.value !== "basic";
+        token.value = "";
+        password.value = "";
+      });
+      read.addEventListener("click", async () => {
+        read.disabled = true;
+        try {
+          const origin = managementOrigin(address.value);
+          if (!allowedOrigin) {
+            restrictConnections(origin);
+            allowedOrigin = origin;
+            address.readOnly = true;
+          }
+          const credentials = auth.value === "token"
+            ? { token: token.value.trim() }
+            : { username: user.value.trim(), password: password.value };
+          token.value = "";
+          user.value = "";
+          password.value = "";
+          status.textContent = "Reading BIG-IP configuration…";
+          const { source, missing } = await backend.collectLive(origin, credentials);
+          files = files.filter((file) => !liveSnapshots.has(file));
+          liveSnapshots.set(source, missing);
+          addFiles([source]);
+          vexCompleteEl.checked = false;
+          status.textContent = missing.length
+            ? `Snapshot ready. Unavailable object types: ${missing.join(", ")}.`
+            : "Snapshot ready. Select Generate report.";
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : "The BIG-IP read failed.";
+        } finally {
+          read.disabled = false;
+        }
+      });
+    } else {
+      byId("liveLink").hidden = false;
+    }
+  }
 
   // The file controls create the same canonical DSL used by the editor.
   manifestEl.placeholder = DSL_GUIDE;
@@ -570,6 +631,16 @@ const LS_SETTINGS = "f5report-settings";
   });
 
   async function run(): Promise<void> {
+    const settings = currentSettings();
+    const liveSources = files.filter((file) => liveSnapshots.has(file));
+    if (liveSources.length) {
+      const missing = liveSources.flatMap((file) => liveSnapshots.get(file) ?? []);
+      const scope = "This report includes an iControl REST snapshot. It covers the software version, virtual servers, pools and members, nodes, iRules, TLS profiles and certificate metadata. The reads took place in sequence.";
+      const gaps = missing.length ? ` Unavailable object types: ${missing.join(", ")}.` : "";
+      settings.frontMatter = `${scope}${gaps}
+
+${settings.frontMatter ?? ""}`;
+    }
     const opts: GenerateOptions = {
       passphrase: passGroup.style.display === "none" ? "" : passEl.value,
       masterKey: mkuGroup.style.display === "none" ? "" : byId<HTMLInputElement>("mku").value.trim(),
@@ -578,9 +649,9 @@ const LS_SETTINGS = "f5report-settings";
       manifest: buildManifest(),
       generatedAt: utcStamp(),
       reportId: reportId(),
-      settings: currentSettings(),
+      settings,
       vexRules: advisoryRules.value(),
-      vexComplete: vexCompleteEl.checked,
+      vexComplete: !liveSources.length && vexCompleteEl.checked,
       showSecrets: byId<HTMLInputElement>("showSecrets").checked,
     };
     const res = await backend.generate(files, opts);
