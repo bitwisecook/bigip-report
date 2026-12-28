@@ -30,11 +30,12 @@ from email.errors import (
 )
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from datetime import datetime, timezone
 from importlib import resources
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import _engine, engine_version, load_paths
+from . import _engine, load_paths
 from .report import build_report
 
 # ---- shared builder page (inlined, self-contained) -------------------------
@@ -56,6 +57,8 @@ def _input_page() -> str:
         "style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; "
         "base-uri 'none'; form-action 'none'"
     )
+    rendered_at = datetime.now(timezone.utc).strftime("%Y-%b-%d %H:%M:%S UTC")
+    tmpl = tmpl.replace("__RENDERED_AT__", rendered_at)
     tmpl = tmpl.replace("__CSP__", csp)
     tmpl = tmpl.replace("__STYLES__", f"<style>{css}</style>")
     tmpl = tmpl.replace("__WASM_PAYLOAD__", "")  # no wasm → the page uses ServerBackend
@@ -300,7 +303,7 @@ class _Handler(BaseHTTPRequestHandler):
         if route in ("/", "/index.html"):
             self._text(200, _input_page(), "text/html; charset=utf-8")
         elif route == "/version":
-            self._text(200, engine_version())
+            self._text(200, _engine.__build_version__)
         elif route == "/manual":
             self._text(200, _engine.manual())
 

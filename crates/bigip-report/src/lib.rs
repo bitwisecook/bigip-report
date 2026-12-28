@@ -62,7 +62,7 @@ pub use model::{
     ENGINE_VERSION, GIT_DESCRIBE, GIT_HASH, VexOptions, collect_config_diagnostics,
     collect_estate_model, collect_gtm_rules, collect_iapp_diagnostic_evidence, collect_model,
     collect_model_full, collect_model_with_architecture, collect_model_with_certs,
-    collect_model_with_vex, collect_report_diagnostics,
+    collect_model_with_vex, collect_report_diagnostics, engine_build_version,
 };
 pub use query::{Estate, LiveDevice, ReportError, Source};
 pub use render::{RenderOptions, build_estate_report, build_report, build_report_with_vex};

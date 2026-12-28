@@ -328,7 +328,7 @@ pub fn manual(_topic: &str) -> String {
 /// The report engine version string (for the page's status line).
 #[wasm_bindgen]
 pub fn engine_version() -> String {
-    bigip_report::ENGINE_VERSION.to_string()
+    bigip_report::engine_build_version()
 }
 
 #[cfg(test)]

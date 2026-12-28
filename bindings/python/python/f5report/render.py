@@ -120,7 +120,7 @@ def render_report(
     model = dict(model)
     model.setdefault(
         "generated_at",
-        _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+        _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%b-%d %H:%M:%S UTC"),
     )
     model["report_id"] = report_id
     # The full f5-query manual, embedded as a reference panel by the console.

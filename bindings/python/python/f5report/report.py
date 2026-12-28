@@ -846,7 +846,7 @@ def collect_model(
         ),
         # Report logo as an inlined data: URI (single-file); shown in the header.
         "logo": logo,
-        "engine_version": _engine.__version__,
+        "engine_version": _engine.__build_version__,
         "git_hash": getattr(_engine, "__git_hash__", "unknown"),
         # Single `git describe --tags` version (v-tag + commits + hash) for the footer.
         "version": getattr(_engine, "__git_describe__", "unknown"),

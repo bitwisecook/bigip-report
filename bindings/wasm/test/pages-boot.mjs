@@ -101,8 +101,11 @@ try {
     { timeout: 120_000 },
   );
   const version = (await page.textContent("#ver"))?.trim();
-  if (!version || !version.startsWith("engine v"))
+  if (!version || !/^v\d+\.\d+\.\d+(?:[+-][\w.+-]+)?$/.test(version))
     throw new Error("the report WASM engine did not expose its version");
+  const credit = page.locator("footer").filter({ hasText: "BIG-IP query engine" });
+  await credit.getByRole("link", { name: "f5q" }).waitFor();
+  assert.match(await credit.innerText(), /· Rendered \d{4}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/);
 
   const source =
     "#TMSH-VERSION: 21.1.0.1\n" + (await readFile(fixture, "utf8")).trimEnd();

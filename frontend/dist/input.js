@@ -922,7 +922,7 @@ custom report/nat-map translations -labels {file nat.csv}
       ready = true;
       try {
         const v = await backend.engineVersion();
-        if (v) verEl.textContent = "engine v" + v;
+        if (v) verEl.textContent = "v" + v;
       } catch {
       }
       setStatus("ready \u2014 pick a config to begin", "ok");
@@ -931,9 +931,10 @@ custom report/nat-map translations -labels {file nat.csv}
     }).catch((e) => setStatus("failed to load the engine: " + String(e), "err"));
     passEl.addEventListener("input", () => void probeSecrets());
     function utcStamp() {
-      const d = /* @__PURE__ */ new Date();
-      const p = (n) => String(n).padStart(2, "0");
-      return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()) + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" + p(d.getUTCSeconds()) + " UTC";
+      const date = /* @__PURE__ */ new Date();
+      const [day, time] = date.toISOString().split("T");
+      const month = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(date);
+      return `${day.slice(0, 4)}-${month}-${day.slice(8)} ${time.slice(0, 8)} UTC`;
     }
     function stampName() {
       const d = /* @__PURE__ */ new Date();

@@ -25,7 +25,7 @@ It also embeds three interactive views, all client-side in the one HTML file:
   embedded with the config, so you can run live queries against the device
   entirely in the browser (nothing leaves the page).
 
-It exists to demonstrate the power of the tcl-lsp **BIG-IP query engine**
+It exists to demonstrate the power of the [f5q](https://github.com/bitwisecook/f5q-rs) BIG-IP query engine
 (`f5q-query`, the jq-flavoured `f5-query` DSL). Every fact in the report
 is pulled from that engine in-process through a PyO3 binding — **no subprocess,
 no shelling out** to the `f5-query` binary, no re-implementation of the config
