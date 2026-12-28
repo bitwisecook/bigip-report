@@ -723,10 +723,16 @@ fn build_enrichment(devices_json: &str, architecture_json: &str) -> PyResult<Str
     serde_json::to_string(&e).map_err(|e| QueryError::new_err(e.to_string()))
 }
 
+#[pyfunction]
+fn highlight_advisory_json(source: &str) -> Option<String> {
+    bigip_report::highlight_advisory_json(source)
+}
+
 /// The native BIG-IP query engine binding.
 #[pymodule]
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", f5q_query::VERSION)?;
+    m.add("__build_version__", bigip_report::engine_build_version())?;
     m.add("__package_version__", env!("CARGO_PKG_VERSION"))?;
     m.add("__git_hash__", bigip_report::GIT_HASH)?;
     m.add("__git_describe__", bigip_report::GIT_DESCRIBE)?;
@@ -747,6 +753,7 @@ fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(gtm_rules, m)?)?;
     m.add_function(wrap_pyfunction!(iapp_diagnostic_evidence, m)?)?;
     m.add_function(wrap_pyfunction!(highlight_tcl, m)?)?;
+    m.add_function(wrap_pyfunction!(highlight_advisory_json, m)?)?;
     m.add_function(wrap_pyfunction!(render_markdown, m)?)?;
     m.add_function(wrap_pyfunction!(order_events, m)?)?;
     m.add_function(wrap_pyfunction!(order_profiles, m)?)?;

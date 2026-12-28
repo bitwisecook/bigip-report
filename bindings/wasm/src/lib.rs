@@ -18,6 +18,13 @@
 
 use wasm_bindgen::prelude::*;
 
+mod live;
+
+#[wasm_bindgen]
+pub fn highlight_advisory_json(source: &str) -> Option<String> {
+    bigip_report::highlight_advisory_json(source)
+}
+
 use bigip_archive::{UcsError, is_pgp_bytes, is_ucs_bytes, ucs_archive_to_scf};
 use bigip_conf::vex::{Coverage, Rules, bundled_rules};
 use bigip_report::{
@@ -321,7 +328,7 @@ pub fn manual(_topic: &str) -> String {
 /// The report engine version string (for the page's status line).
 #[wasm_bindgen]
 pub fn engine_version() -> String {
-    bigip_report::ENGINE_VERSION.to_string()
+    bigip_report::engine_build_version()
 }
 
 #[cfg(test)]

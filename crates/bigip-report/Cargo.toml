@@ -45,6 +45,7 @@ bigip-f5mku = { path = "../../.deps/bigip-conf-rs/crates/bigip-f5mku", default-f
 sha-crypt = "0.6"
 md5crypt = "1"
 subtle = "2.6"
+syntect = { version = "5.3", default-features = false, features = ["default-syntaxes", "html", "regex-fancy"] }
 regex = "1"
 ipnet = "2"
 base64 = "0.23"

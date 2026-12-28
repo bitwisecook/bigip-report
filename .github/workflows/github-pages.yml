@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      source_revision:
+        description: Exact Report commit to render for the shared site
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -18,11 +24,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the SHA-256 repository
+        env:
+          SOURCE_REVISION: ${{ inputs.source_revision }}
         run: |
-          git clone --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
-          git fetch --no-tags origin "$GITHUB_REF"
-          git checkout --detach "$GITHUB_SHA"
+          if [[ -n "$SOURCE_REVISION" ]]; then
+            [[ "$SOURCE_REVISION" =~ ^[0-9a-f]{64}$ ]]
+            git clone --no-checkout https://github.com/bitwisecook/bigip-report.git .
+            git checkout --detach "$SOURCE_REVISION"
+          else
+            git clone --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+            git fetch --no-tags origin "$GITHUB_REF"
+            git checkout --detach "$GITHUB_SHA"
+          fi
       - run: make setup
+      - name: Fetch F5Q history for the rendered engine version
+        run: |
+          if [[ "$(git -C .deps/f5q-rs rev-parse --is-shallow-repository)" == true ]]; then
+            git -C .deps/f5q-rs fetch --unshallow --no-tags origin
+          fi
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           toolchain: stable
@@ -64,13 +83,24 @@ jobs:
           HTML
           (cd frontend && npx playwright install --with-deps chromium)
           node bindings/wasm/test/pages-boot.mjs site
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+          git rev-parse HEAD > site/source-revision.txt
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          printf 'v%s-%s+g%s\n' "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)" > site/version.txt
+          date -u +%Y-%m-%dT%H:%M:%SZ > site/rendered-at.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: inputs.source_revision != ''
+        with:
+          name: bigip-report-site
+          path: site
+          if-no-files-found: error
+      - if: inputs.source_revision == ''
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
 
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: inputs.source_revision == '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       pages: write

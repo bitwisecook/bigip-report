@@ -524,7 +524,7 @@ fn run_report(
     let opts = RenderOptions {
         title,
         generated_at: Timestamp::now()
-            .strftime("%Y-%m-%d %H:%M:%S UTC")
+            .strftime("%Y-%b-%d %H:%M:%S UTC")
             .to_string(),
         embed_console: !args.no_console,
         cert_pems,

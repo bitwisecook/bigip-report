@@ -28,6 +28,34 @@ fn main() {
     // which is exactly what a shipped report needs.
     watch_commit_refs(&repo_root.join(".git"));
 
+    let query_root = repo_root.join(".deps/f5q-rs");
+    watch_commit_refs(&query_root.join(".git"));
+    let query_pin = repo_root.join("f5q-rs.rev");
+    println!("cargo:rerun-if-changed={}", query_pin.display());
+    let revision = if query_root.join(".git").exists() {
+        git_hash(&query_root)
+    } else {
+        std::fs::read_to_string(query_pin)
+            .ok()
+            .map(|value| value.trim().chars().take(12).collect())
+            .unwrap_or_default()
+    };
+    println!("cargo:rustc-env=F5Q_SOURCE_REVISION={revision}");
+    let build = if query_root.join(".git").is_dir() && !query_root.join(".git/shallow").exists() {
+        Command::new("git")
+            .arg("-C")
+            .arg(&query_root)
+            .args(["rev-list", "--count", "HEAD"])
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
+    println!("cargo:rustc-env=F5Q_SOURCE_BUILD={build}");
+
     println!("cargo:rustc-env=GIT_HASH={}", resolve_git_hash(&repo_root));
 
     // A single `git describe --tags` version (nearest `v*` tag + commits-since +

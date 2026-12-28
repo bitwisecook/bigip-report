@@ -30,11 +30,12 @@ from email.errors import (
 )
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from datetime import datetime, timezone
 from importlib import resources
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import _engine, engine_version, load_paths
+from . import _engine, load_paths
 from .report import build_report
 
 # ---- shared builder page (inlined, self-contained) -------------------------
@@ -56,6 +57,8 @@ def _input_page() -> str:
         "style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; "
         "base-uri 'none'; form-action 'none'"
     )
+    rendered_at = datetime.now(timezone.utc).strftime("%Y-%b-%d %H:%M:%S UTC")
+    tmpl = tmpl.replace("__RENDERED_AT__", rendered_at)
     tmpl = tmpl.replace("__CSP__", csp)
     tmpl = tmpl.replace("__STYLES__", f"<style>{css}</style>")
     tmpl = tmpl.replace("__WASM_PAYLOAD__", "")  # no wasm → the page uses ServerBackend
@@ -146,7 +149,7 @@ def _upload_basename(filename: str | None) -> str:
 # ---- request handling ------------------------------------------------------
 
 _GET_ROUTES = {"/", "/index.html", "/version", "/manual"}
-_POST_ROUTES = {"/probe", "/generate", "/architecture", "/enrich"}
+_POST_ROUTES = {"/probe", "/generate", "/architecture", "/enrich", "/highlight-advisory-json"}
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 
 
@@ -192,7 +195,7 @@ class _Handler(BaseHTTPRequestHandler):
     ):
         self._send(code, text.encode("utf-8"), ctype, extra)
 
-    def _read_body(self) -> bytes:
+    def _read_body(self, max_bytes: int | None = None) -> bytes:
         lengths = self.headers.get_all("Content-Length", [])
         if (
             self.headers.get_all("Transfer-Encoding")
@@ -201,6 +204,8 @@ class _Handler(BaseHTTPRequestHandler):
         ):
             raise ValueError("invalid Content-Length")
         length = int(lengths[0])
+        if max_bytes is not None and length > max_bytes:
+            raise ValueError("The advisory rules exceed the 1 MiB limit.")
         body = self.rfile.read(length)
         if len(body) != length:
             raise ValueError("incomplete request body")
@@ -298,7 +303,7 @@ class _Handler(BaseHTTPRequestHandler):
         if route in ("/", "/index.html"):
             self._text(200, _input_page(), "text/html; charset=utf-8")
         elif route == "/version":
-            self._text(200, engine_version())
+            self._text(200, _engine.__build_version__)
         elif route == "/manual":
             self._text(200, _engine.manual())
 
@@ -310,6 +315,13 @@ class _Handler(BaseHTTPRequestHandler):
             types = self.headers.get_all("Content-Type", [])
             if len(types) != 1:
                 raise ValueError("invalid Content-Type")
+            if route == "/highlight-advisory-json":
+                if types[0] != "text/plain; charset=utf-8":
+                    raise ValueError("Expected UTF-8 advisory rules text.")
+                source = self._read_body(max_bytes=1024 * 1024).decode("utf-8")
+                highlighted = _engine.highlight_advisory_json(source)
+                self._text(200, json.dumps(highlighted), "application/json")
+                return
             parts = _parse_multipart(self._read_body(), types[0])
             fields = self._fields(parts)
             if route == "/probe":

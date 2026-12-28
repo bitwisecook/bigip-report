@@ -120,6 +120,29 @@ with maturin, and `make zipapp` to bundle it into `dist/f5-report.pyz` with
 shiv. This repository owns the report CI, native CLI and browser downloads,
 and Pages deployment.
 
+## Live BIG-IP report
+
+On the hosted generator, select **Use a live BIG-IP**. Enter the BIG-IP HTTPS
+management URL and an iControl REST token or the username and password of a
+local BIG-IP account. Select **Read configuration**, then **Generate report**.
+
+The browser sends read-only iControl REST requests directly to the selected
+device. It builds and downloads the report locally, without telemetry or
+requests to other services. The generator does not store the credentials. Use
+a read-only account or token that can access the required collections.
+
+Your browser must be able to reach the management address and trust its TLS
+certificate. The device must allow the generator’s HTTPS origin in its CORS
+policy, including GET and the applicable authentication header
+(`X-F5-Auth-Token` or `Authorization`). Your browser may also ask for
+permission to access the local network. See the [F5 authentication guide](https://clouddocs.f5.com/api/icontrol-soap/Authentication_with_the_F5_REST_API.html)
+and the [iControl REST guide to CORS](https://cdn.f5.com/websites/devcentral.f5.com/downloads/icontrol-rest-api-user-guide-16-1-0.pdf#page=21).
+
+The live snapshot covers the software version, virtual servers, pools and
+members, nodes, iRules, client and server TLS profiles, and certificate metadata.
+The reads take place in sequence. Use an SCF or UCS file for wider coverage or
+if the management endpoint cannot allow browser requests.
+
 ## Report guides
 
 - [APM policies](docs/apm-tab.md)

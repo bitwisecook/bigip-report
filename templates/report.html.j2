@@ -43,9 +43,9 @@
     <div>
       <h1><a class="brand-home" href="#" title="Back to the report's opening view">{{ title }}</a></h1>
       <p class="sub">
-        Generated {{ generated_at }} ·
-        {{ devices|length }} device{{ 's' if devices|length != 1 else '' }} ·
-        query&nbsp;engine v{{ engine_version }}
+        Powered by <a href="https://github.com/bitwisecook/f5q-rs" rel="noopener">f5q</a>'s BIG-IP query engine ·
+        v{{ engine_version }} · Rendered {{ generated_at }} ·
+        {{ devices|length }} device{{ 's' if devices|length != 1 else '' }}
       </p>
       <span class="by">BIG-IP&nbsp;Report&nbsp;Generator &amp; f5&#8209;query by <a href="https://github.com/bitwisecook" rel="noopener">bitwisecook</a></span>
     </div>

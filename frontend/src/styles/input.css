@@ -121,3 +121,62 @@ footer a { color: var(--accent); }
 .spinner { display: inline-block; width: .9em; height: .9em; border: 2px solid currentColor;
   border-right-color: transparent; border-radius: 50%; animation: spin .6s linear infinite; vertical-align: -1px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.rules-drop { width: 100%; color: var(--fg); font: inherit; }
+#vexRulesTarget.drag .rules-drop,
+#vexRulesTarget.drag .rules-editor { border-color: var(--accent); }
+.rules-editor {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.rules-editor[hidden] { display: none; }
+.rules-editor:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rules-editor textarea,
+.rules-editor pre {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: .65rem;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: .85rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: left;
+  white-space: pre;
+  tab-size: 4;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.rules-editor textarea { position: relative; resize: none; outline: none; }
+.rules-editor pre { display: none; contain: size; pointer-events: none; scrollbar-color: transparent transparent; }
+.rules-editor.highlighted pre { display: block; }
+.rules-editor.highlighted textarea { color: transparent; caret-color: var(--fg); }
+.rules-editor .string { color: #116329; }
+.rules-editor .support { color: #0550ae; }
+.rules-editor .constant { color: #953800; }
+.rules-editor .invalid { color: var(--err-fg); }
+@media (prefers-color-scheme: dark) {
+  .rules-editor .string { color: #7ee787; }
+  .rules-editor .support { color: #79c0ff; }
+  .rules-editor .constant { color: #ffa657; }
+}
+@media (forced-colors: active) {
+  .rules-editor.highlighted pre { display: none; }
+  .rules-editor.highlighted textarea { color: CanvasText; caret-color: CanvasText; }
+}
+
+#liveBigip input[type=url],
+#liveBigip select {
+  width: 100%;
+  padding: .55rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+#liveBigip .fld { margin-top: .65rem; }
+#liveBigip .arch-adv-actions { align-items: center; }

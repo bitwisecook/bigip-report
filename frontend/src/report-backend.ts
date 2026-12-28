@@ -1,3 +1,5 @@
+import { collectLiveConfiguration, type LiveRestCodec, type LiveCredentials } from "./pages/live-bigip";
+
 // tcl-lsp — a language server and toolchain for Tcl
 // SPDX-License-Identifier: MIT
 //
@@ -62,6 +64,7 @@ export interface ReportBackend {
   /** Resolves once the backend is ready to generate (wasm loaded / server reachable). */
   ready(): Promise<void>;
   engineVersion(): Promise<string>;
+  highlightAdvisoryJson(source: string, signal: AbortSignal): Promise<string | undefined>;
   probe(files: File[], passphrase: string): Promise<ProbeResult>;
   generate(files: File[], opts: GenerateOptions): Promise<GenerateResult>;
   /** Re-run architecture/topology detection for the GUI editor. */
@@ -71,9 +74,10 @@ export interface ReportBackend {
 }
 
 // The wasm-bindgen (no-modules) global the report generator exposes.
-interface WasmBindgen {
+interface WasmBindgen extends LiveRestCodec {
   (init: Uint8Array): Promise<unknown>;
   engine_version(): string;
+  highlight_advisory_json(source: string): string | undefined;
   extract_source(name: string, bytes: Uint8Array, passphrase: string): string;
   extract_cert_files(name: string, bytes: Uint8Array, passphrase: string, scf: string): string;
   extract_files(name: string, bytes: Uint8Array, passphrase: string): string;
@@ -118,6 +122,17 @@ export class WasmBackend implements ReportBackend {
   async engineVersion(): Promise<string> {
     await this.initPromise;
     return this.wasm.engine_version();
+  }
+
+  async highlightAdvisoryJson(source: string, signal: AbortSignal): Promise<string | undefined> {
+    await this.initPromise;
+    signal.throwIfAborted();
+    return this.wasm.highlight_advisory_json(source);
+  }
+
+  async collectLive(origin: string, credentials: LiveCredentials): Promise<{ source: File; missing: string[] }> {
+    await this.initPromise;
+    return collectLiveConfiguration(this.wasm, origin, credentials);
   }
 
   private async extractAll(files: File[], passphrase: string): Promise<ExtractedSource[]> {
@@ -230,6 +245,17 @@ export class ServerBackend implements ReportBackend {
     }
   }
 
+  async highlightAdvisoryJson(source: string, signal: AbortSignal): Promise<string | undefined> {
+    const response = await fetch(`${this.base}/highlight-advisory-json`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      body: source,
+      signal,
+    });
+    if (!response.ok) return undefined;
+    return (await response.json()) ?? undefined;
+  }
+
   private form(files: File[], opts: Partial<GenerateOptions>): FormData {
     const fd = new FormData();
     for (const f of files) fd.append("files", f, f.name);
@@ -283,6 +309,9 @@ class UnavailableBackend implements ReportBackend {
     return this.fail();
   }
   engineVersion(): Promise<string> {
+    return this.fail();
+  }
+  highlightAdvisoryJson(): Promise<undefined> {
     return this.fail();
   }
   probe(): Promise<ProbeResult> {
