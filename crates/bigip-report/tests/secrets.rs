@@ -106,3 +106,14 @@ fn the_command_hides_them_until_asked() {
     assert_eq!(leaks.collect::<Vec<_>>(), Vec::<&str>::new());
     assert!(run(&["--show-secrets"]).contains("SENTINEL-monitor"));
 }
+
+/// A quotation mark alone in an iRule, and a description that looks like an object.
+#[test]
+fn code_and_descriptions_do_not_stop_the_hiding() {
+    let rule = "ltm rule /Common/r {\n    # a \" here\n}\n";
+    let monitor = "ltm monitor https /Common/m {\n    description \"a\n}\nltm pool /Common/x { }\n\"\n    password SENTINEL-1\n}\n";
+    let server = "ltm auth ldap /Common/l {\n    bind-pw SENTINEL-2\n}\n";
+    let text = format!("{rule}{monitor}{server}{rule}{server}");
+    let html = build_report(&[("bigip.conf".to_owned(), text)], &options(false)).unwrap();
+    assert!(!html.contains("SENTINEL-1") && !html.contains("SENTINEL-2"));
+}
