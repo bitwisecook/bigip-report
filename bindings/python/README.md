@@ -25,7 +25,7 @@ It also embeds three interactive views, all client-side in the one HTML file:
   embedded with the config, so you can run live queries against the device
   entirely in the browser (nothing leaves the page).
 
-It exists to demonstrate the power of the tcl-lsp **BIG-IP query engine**
+It exists to demonstrate the power of the [f5q](https://github.com/bitwisecook/f5q-rs) BIG-IP query engine
 (`f5q-query`, the jq-flavoured `f5-query` DSL). Every fact in the report
 is pulled from that engine in-process through a PyO3 binding — **no subprocess,
 no shelling out** to the `f5-query` binary, no re-implementation of the config
@@ -49,7 +49,7 @@ parser in Python.
 | `python/f5report/certs.py` | The SSL-certificate + private-key expiry inventory (answers "which certs are expiring, and what do they front?"). |
 | `python/f5report/graph.py` | The object graph, listener fields, and iRule dynamic actions the topology view renders. |
 | `python/f5report/render.py` + `python/f5report/templates/` | MiniJinja rendering to one standalone HTML file (embedded CSS/JS, no external assets). |
-| `python/f5report/__main__.py` | The `f5-report` CLI (`--f5mku` / `--f5mku-file` reveal `$M$` secrets). |
+| `python/f5report/__main__.py` | The `f5-report` CLI (`--f5mku` / `--f5mku-file` decrypt `$M$` secrets, `--show-secrets` puts the values in the report). |
 | `python/f5report/web.py` | A stdlib-only local report server, for browsing a generated report without a static host. |
 | `tests/` | pytest suite + real-world config fixtures (see `../../fixtures/report/PROVENANCE.md`). |
 
@@ -70,10 +70,16 @@ CPython **stable ABI** (`abi3`, 3.10 floor), so one wheel loads on every CPython
 from 3.10 up — the interpreter you build with need not match the one that runs it.
 
 ```bash
+# Make a Python environment for this work, and install the build tool.
 python -m venv .venv && . .venv/bin/activate
 pip install maturin
+
+# Build the Rust part and install the package.
+# A change of a Python file then needs no new build.
 cd bindings/python
-maturin develop          # builds _engine and installs f5report editable
+maturin develop
+
+# Run the tests. They read the files in fixtures and need no BIG-IP.
 pytest tests/
 ```
 
@@ -82,10 +88,19 @@ pytest tests/
 Command line:
 
 ```bash
-f5-report device.ucs -o report.html                 # one device
+# Make a report of one device from its UCS backup.
+f5-report device.ucs -o report.html
+
+# Make one report of many devices, and give it a title.
 f5-report *.ucs -t "Production Estate" -o estate.html
-f5-report backup.ucs --passphrase "$PW"             # encrypted UCS
-f5-report device.ucs --json -o model.json           # raw report model
+
+# Read an encrypted UCS. The shell gets the passphrase from the variable PW.
+f5-report backup.ucs --passphrase "$PW"
+
+# Write the data of the report as JSON, for a different program.
+f5-report device.ucs --json -o model.json
+
+# Read a configuration file. This form does not need the f5-report command.
 python -m f5report samples/bigip/bigip.conf -o out.html
 ```
 
@@ -100,16 +115,25 @@ Ctrl-C and SIGTERM stop accepting requests and let active requests finish.
 As a library — the query engine is right there:
 
 ```python
+"""Show the pools that no other object uses, and make a report.
+
+The program reads a UCS backup. It does not connect to a device.
+"""
+
 import f5report
 
-sources = f5report.load_paths(["device.ucs"])          # UCS → SCF, in-process
+# Read the configuration out of the backup. The steps after this one use it.
+sources = f5report.load_paths(["device.ucs"])
 
-# Drive the DSL directly; results come back as native dict/list/str/…
+# Find each pool that no virtual server, policy or iRule names.
+# The result is a Python list with the names.
 orphan_pools = f5report.query(
     '.ltm.pool[] | select((referenced_by(.) | length) == 0) | .name',
     sources,
 )
+print(orphan_pools)
 
+# Make the report. It is one HTML file, and it needs no web server.
 html = f5report.build_report(sources, title="Production LTM")
 open("report.html", "w").write(html)
 ```

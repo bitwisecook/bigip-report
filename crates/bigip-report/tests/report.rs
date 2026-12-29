@@ -80,6 +80,31 @@ fn the_estate_model_has_the_shape_the_report_renders_from() {
     model_json_serialisable(&m);
 }
 
+#[test]
+fn report_preserves_a_missing_field_separately_from_its_value() {
+    use f5q_query::{QueryOptions, ReadOnlySession, Value};
+
+    let sources = vec![(
+        "inline.scf".to_owned(),
+        "ltm pool /Common/checkout {\n load-balancing-mode round-robin\n}\n".to_owned(),
+    )];
+    let model = collect_model(&sources, "Checkout");
+    let device = &model["devices"][0];
+    let observation = &device["fieldObservations"]["pools"][0];
+    assert_eq!(observation["kind"], "ltm pool");
+    assert_eq!(observation["full-path"], "/Common/checkout");
+    let session = ReadOnlySession::new(&sources, QueryOptions::default()).unwrap();
+    let expected = session
+        .query(r#".ltm.pool[] | field_state(., "description")"#)
+        .unwrap();
+    let [Value::Str(state)] = expected[0].1.as_slice() else {
+        panic!("expected a field state")
+    };
+    assert_ne!(state, "stated");
+    assert_eq!(observation["fieldStates"]["description"], state.as_str());
+    assert!(device["pools"][0].get("fieldStates").is_none());
+}
+
 fn model_shape(m: &J) {
     assert_eq!(
         m["title"], "Test Estate",

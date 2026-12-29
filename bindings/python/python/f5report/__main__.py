@@ -16,7 +16,7 @@ import mimetypes
 import sys
 import uuid as _uuid
 
-from . import __version__, engine_version, load_paths
+from . import __version__, _engine, engine_version, load_paths
 from .report import build_report, collect_model
 
 
@@ -79,6 +79,12 @@ def main(argv: list[str] | None = None) -> int:
         help="read the base64 master key from FILE (e.g. f5mku -K > key.txt)",
     )
     parser.add_argument(
+        "--show-secrets",
+        action="store_true",
+        help="put the values of passwords and other secrets in the report; "
+        "without it, each is <REDACTED>, also with --f5mku",
+    )
+    parser.add_argument(
         "--include-extras",
         action="store_true",
         help="fold every config/*.conf UCS member (partitions, GTM) into the report",
@@ -101,6 +107,11 @@ def main(argv: list[str] | None = None) -> int:
         metavar="FILE",
         default=None,
         help="read the footer copyright notice from FILE",
+    )
+    parser.add_argument(
+        "--manifest",
+        metavar="FILE",
+        help="read a BIG-IP Control estate definition for the report",
     )
     parser.add_argument(
         "--front-matter",
@@ -137,6 +148,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"f5-report: could not read --f5mku-file: {exc}", file=sys.stderr)
             return 2
 
+    if master_key and not args.show_secrets:
+        print(
+            "f5-report: the report hides the values, use --show-secrets to see them",
+            file=sys.stderr,
+        )
+
     copyright_notice = args.copyright or ""
     if args.copyright_file:
         try:
@@ -144,6 +161,23 @@ def main(argv: list[str] | None = None) -> int:
                 copyright_notice = handle.read().strip()
         except OSError as exc:
             print(f"f5-report: could not read --copyright-file: {exc}", file=sys.stderr)
+            return 2
+
+    manifest = None
+    if args.manifest:
+        try:
+            with open(args.manifest, encoding="utf-8") as handle:
+                manifest = handle.read()
+        except (OSError, UnicodeError) as exc:
+            print(f"f5-report: could not read --manifest: {exc}", file=sys.stderr)
+            return 2
+        try:
+            checked = json.loads(_engine.build_architecture("[]", manifest))
+        except _engine.QueryError as exc:
+            print(f"f5-report: invalid --manifest: {exc}", file=sys.stderr)
+            return 2
+        if error := checked.get("manifestError"):
+            print(f"f5-report: invalid --manifest: {error}", file=sys.stderr)
             return 2
 
     front_matter = ""
@@ -178,9 +212,11 @@ def main(argv: list[str] | None = None) -> int:
                     sources,
                     title=args.title,
                     master_key=master_key,
+                    show_secrets=args.show_secrets,
                     copyright=copyright_notice,
                     front_matter=front_matter,
                     logo=logo,
+                    manifest=manifest,
                 ),
                 indent=2,
                 default=str,
@@ -191,10 +227,12 @@ def main(argv: list[str] | None = None) -> int:
                 title=args.title,
                 embed_console=False if args.no_console else None,
                 master_key=master_key,
+                show_secrets=args.show_secrets,
                 report_id=str(_uuid.uuid4()),
                 copyright=copyright_notice,
                 front_matter=front_matter,
                 logo=logo,
+                manifest=manifest,
             )
     except Exception as exc:  # noqa: BLE001 — surface a clean CLI error (e.g. wrong master key)
         print(f"f5-report: {exc}", file=sys.stderr)

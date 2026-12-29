@@ -13,31 +13,40 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
 fetch_pinned_dependency() (
     name=$1
-    destination="$root/.deps/$name"
+    destination=$2
     upstream="https://github.com/bitwisecook/$name.git"
     pin=$(<"$root/$name.rev")
-    if [[ "$pin" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+    case "$pin" in
+        *[!0-9a-f]*) object_format= ;;
+        *)
+            case ${#pin} in
+                40) object_format=sha1 ;;
+                64) object_format=sha256 ;;
+                *) object_format= ;;
+            esac
+            ;;
+    esac
+    if [[ -n "$object_format" ]]; then
         ref=$pin
-        refspec=$pin
+        fetch_ref=$pin
     elif [[ "$pin" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
         ref="refs/tags/$pin"
-        refspec="$ref:$ref"
+        fetch_ref="$ref:$ref"
     else
-        echo "Expected a commit, or a release or integration tag, in the dependency pin file" >&2
+        echo "Expected a tag or full commit SHA in $name.rev" >&2
         exit 1
     fi
     if [[ -e "$destination" || -L "$destination" ]]; then
         if [[ -L "$destination" || ! -d "$destination/.git" ]] ||
-            [[ "$(git -C "$destination" config --local --get remote.origin.url)" != "$upstream" ]]; then
+            [[ "$(git -C "$destination" remote get-url origin | sed 's/\.git$//')" != "${upstream%.git}" ]]; then
             echo "Move the existing path before fetching $name: $destination" >&2
             exit 1
         fi
         if ! git -C "$destination" rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
-            git -C "$destination" fetch --quiet origin "$refspec"
+            git -C "$destination" fetch --quiet --depth 1 origin "$fetch_ref"
         fi
         revision=$(git -C "$destination" rev-parse --verify "$ref^{commit}")
-        changes=$(git -C "$destination" status --porcelain)
-        if [[ -n "$changes" ]]; then
+        if [[ -n "$(git -C "$destination" status --porcelain)" ]]; then
             echo "Preserve your changes in $destination before switching to $pin" >&2
             exit 1
         fi
@@ -46,15 +55,21 @@ fetch_pinned_dependency() (
         fi
     else
         mkdir -p "$(dirname "$destination")"
-        scratch=$(mktemp -d "$root/.deps/$name.XXXXXX")
+        scratch=$(mktemp -d "$destination.XXXXXX")
         trap 'rm -rf "$scratch"' EXIT
-        git clone --quiet --depth 1 --no-checkout "$upstream" "$scratch"
-        git -C "$scratch" fetch --quiet --depth 1 origin "$refspec"
+        if [[ -n "$object_format" ]]; then
+            git -C "$scratch" init --quiet --object-format="$object_format"
+            git -C "$scratch" remote add origin "$upstream"
+            git -C "$scratch" fetch --quiet --depth 1 origin "$fetch_ref"
+        else
+            git clone --quiet --depth 1 --branch "$pin" --no-checkout "$upstream" "$scratch"
+        fi
         git -C "$scratch" -c advice.detachedHead=false checkout --quiet --detach "$ref^{commit}"
         mv "$scratch" "$destination"
     fi
 )
 
-fetch_pinned_dependency tcl-lsp
-fetch_pinned_dependency f5q-rs
-bash "$root/.deps/f5q-rs/scripts/dev/sync-bigip-dependencies.sh"
+# Every report target uses the same SDK and configuration model via F5Q.
+for name in tcl-lsp f5q-rs bigip-conf-rs bigip-control-rs bigip-conf-tree-rs bigip-archive-rs; do
+    fetch_pinned_dependency "$name" "$root/.deps/$name"
+done

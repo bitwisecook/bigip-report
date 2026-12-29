@@ -2,6 +2,294 @@
 // Generated from frontend/src — DO NOT EDIT; edit the .ts source.
 "use strict";
 (() => {
+  // src/vex/advisory-rules-editor.ts
+  var MAX_RULES_BYTES = 1024 * 1024;
+  var SIZE_ERROR = "The advisory rules exceed the 1 MiB limit.";
+  function advisoryRulesEditor(backend, byId2) {
+    const target = byId2("vexRulesTarget");
+    const open = byId2("vexRulesOpen");
+    const editor = byId2("vexRulesEditor");
+    const input = byId2("vexRules");
+    const highlight = byId2("vexRulesHighlight");
+    const clear = byId2("vexRulesClear");
+    const picker = byId2("vexRulesFile");
+    const status = byId2("vexRulesStatus");
+    let fileRevision = 0;
+    let reading = false;
+    let timer;
+    let request;
+    function reveal() {
+      open.hidden = true;
+      editor.hidden = false;
+      clear.hidden = false;
+      input.focus();
+    }
+    function syncScroll() {
+      highlight.scrollTop = input.scrollTop;
+      highlight.scrollLeft = input.scrollLeft;
+    }
+    function updateHighlight() {
+      clearTimeout(timer);
+      request?.abort();
+      editor.classList.remove("highlighted");
+      highlight.replaceChildren();
+      const source = input.value;
+      if (!source.trim()) return;
+      if (new TextEncoder().encode(source).length > MAX_RULES_BYTES) {
+        status.textContent = SIZE_ERROR;
+        return;
+      }
+      const controller = new AbortController();
+      request = controller;
+      timer = setTimeout(async () => {
+        try {
+          const html = await backend.highlightAdvisoryJson(source, controller.signal);
+          if (!html || controller.signal.aborted) return;
+          highlight.innerHTML = html;
+          editor.classList.add("highlighted");
+          syncScroll();
+        } catch {
+        }
+      }, 140);
+    }
+    async function load(files) {
+      if (!files?.length) return;
+      const revision = ++fileRevision;
+      reading = false;
+      try {
+        if (files.length !== 1) throw new Error("Choose one advisory rules file.");
+        const file = files[0];
+        if (file.size > MAX_RULES_BYTES) throw new Error(SIZE_ERROR);
+        reading = true;
+        status.textContent = "Reading advisory rules\u2026";
+        const source = await file.text();
+        if (revision !== fileRevision) return;
+        if (!source.trim()) throw new Error("The advisory rules file is empty.");
+        input.value = source;
+        status.textContent = file.name;
+        reveal();
+        updateHighlight();
+      } catch (error) {
+        if (revision === fileRevision) {
+          status.textContent = error instanceof Error ? error.message : "Could not read the file.";
+        }
+      } finally {
+        if (revision === fileRevision) reading = false;
+      }
+    }
+    open.addEventListener("click", reveal);
+    byId2("vexRulesChoose").addEventListener("click", () => picker.click());
+    picker.addEventListener("change", () => {
+      void load(picker.files);
+      picker.value = "";
+    });
+    clear.addEventListener("click", () => {
+      ++fileRevision;
+      reading = false;
+      input.value = "";
+      status.textContent = "";
+      updateHighlight();
+      editor.hidden = true;
+      clear.hidden = true;
+      open.hidden = false;
+      open.focus();
+    });
+    input.addEventListener("input", () => {
+      ++fileRevision;
+      reading = false;
+      status.textContent = "";
+      updateHighlight();
+    });
+    input.addEventListener("scroll", syncScroll, { passive: true });
+    target.addEventListener("dragover", (event) => {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      target.classList.add("drag");
+    });
+    target.addEventListener("dragleave", (event) => {
+      if (!(event.relatedTarget instanceof Node) || !target.contains(event.relatedTarget)) {
+        target.classList.remove("drag");
+      }
+    });
+    target.addEventListener("drop", (event) => {
+      target.classList.remove("drag");
+      if (!event.dataTransfer?.files.length) return;
+      event.preventDefault();
+      void load(event.dataTransfer.files);
+    });
+    return {
+      value() {
+        if (reading) throw new Error("Wait for the advisory rules file to load.");
+        if (new TextEncoder().encode(input.value).length > MAX_RULES_BYTES) {
+          throw new Error(SIZE_ERROR);
+        }
+        return input.value.trim() ? input.value : void 0;
+      }
+    };
+  }
+
+  // src/pages/live-bigip.ts
+  var MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+  var MAX_CAPTURE_BYTES = 64 * 1024 * 1024;
+  var MAX_REQUESTS = 256;
+  function managementOrigin(value) {
+    let url;
+    try {
+      url = new URL(value.trim());
+    } catch {
+      throw new Error("Enter a BIG-IP management URL starting with https://.");
+    }
+    const loopback = url.protocol === "http:" && url.hostname === "127.0.0.1";
+    if (!loopback && url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash || url.origin === location.origin) {
+      throw new Error("Enter a BIG-IP HTTPS management address or the local report proxy address.");
+    }
+    return url.origin;
+  }
+  function restrictConnections(source) {
+    const policy = document.createElement("meta");
+    policy.httpEquiv = "Content-Security-Policy";
+    policy.content = `connect-src ${source}`;
+    document.head.append(policy);
+  }
+  function requestHeaders(credentials) {
+    const headers = new Headers({ Accept: "application/json" });
+    if ("token" in credentials) {
+      if (!credentials.token || /[^\x21-\x7e]/.test(credentials.token)) {
+        throw new Error("Enter a valid BIG-IP iControl REST token.");
+      }
+      headers.set("X-F5-Auth-Token", credentials.token);
+    } else {
+      if (!credentials.username || credentials.username.includes(":") || !credentials.password) {
+        throw new Error("Enter the username and password of a local BIG-IP account.");
+      }
+      const bytes = new TextEncoder().encode(`${credentials.username}:${credentials.password}`);
+      let basic = "";
+      for (const byte of bytes) basic += String.fromCharCode(byte);
+      headers.set("Authorization", `Basic ${btoa(basic)}`);
+    }
+    return headers;
+  }
+  async function collectLiveConfiguration(codec, origin, credentials) {
+    const headers = requestHeaders(credentials);
+    let requested = 0;
+    let received = 0;
+    async function get(path) {
+      const url = new URL(path, origin);
+      if (!path.startsWith("/mgmt/tm/") || url.origin !== origin || !url.pathname.startsWith("/mgmt/tm/") || url.hash) {
+        throw new Error("The driver requested a URL outside the selected BIG-IP management API.");
+      }
+      if (++requested > MAX_REQUESTS) throw new Error("This device exceeds the live request limit. Use an SCF or UCS file.");
+      const signal = AbortSignal.timeout(2e4);
+      let response;
+      try {
+        const options = {
+          method: "GET",
+          headers,
+          credentials: "omit",
+          redirect: "error",
+          referrerPolicy: "no-referrer",
+          cache: "no-store",
+          signal
+        };
+        if (url.protocol === "http:" && url.hostname === "127.0.0.1") {
+          options.targetAddressSpace = "loopback";
+        }
+        response = await fetch(url, options);
+      } catch {
+        throw new Error("Could not reach BIG-IP. Check the management address, TLS certificate, and browser cross-origin and local network permissions.");
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(`BIG-IP refused the read (HTTP ${response.status}). Check the credentials and read permissions.`);
+      }
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder("utf-8", { fatal: true });
+      let body = "";
+      let size = 0;
+      if (reader) {
+        for (; ; ) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          received += value.byteLength;
+          if (size > MAX_RESPONSE_BYTES || received > MAX_CAPTURE_BYTES) {
+            await reader.cancel();
+            throw new Error("The live configuration exceeds the browser capture limit. Use an SCF or UCS file.");
+          }
+          body += decoder.decode(value, { stream: true });
+        }
+        body += decoder.decode();
+      }
+      return { status: response.status, body };
+    }
+    const version = await get("/mgmt/tm/sys/version");
+    if (version.status !== 200) throw new Error(`BIG-IP version read failed (HTTP ${version.status}).`);
+    const text = [`#TMSH-VERSION: ${codec.live_rest_version(version.body)}
+`];
+    const missing = [];
+    const kinds = JSON.parse(codec.live_rest_kinds());
+    for (const kind of kinds) {
+      const replies = /* @__PURE__ */ Object.create(null);
+      for (; ; ) {
+        const step = JSON.parse(codec.live_rest_step(kind, JSON.stringify(replies)));
+        if ("text" in step) {
+          text.push(step.text);
+          break;
+        }
+        if ("unavailable" in step) {
+          missing.push(kind);
+          break;
+        }
+        if (step.next in replies) throw new Error("The driver requested the same page twice.");
+        replies[step.next] = await get(step.next);
+      }
+    }
+    if (missing.length === kinds.length) {
+      throw new Error("BIG-IP did not provide any of the object types in the live report.");
+    }
+    const host = new URL(origin).host.replace(/[^a-zA-Z0-9._-]/g, "_");
+    return { source: new File(text, `live-${host}.scf`, { type: "text/plain" }), missing };
+  }
+
+  // src/arch/guide.ts
+  var DSL_GUIDE = `# Start with the BIG-IP Control estate header.
+estate checkout
+site east
+zone dmz
+network 192.0.2.0/24 -zone dmz -site east -labels {report-cidr-name {Front end}}
+
+# Use the estate device name. For an archive, report-source can identify the file.
+device edge -site east -tier 0 -title {Edge} -labels {role ltm report-source edge.ucs}
+device core -site east -tier 1 -labels {role ltm report-source core.ucs}
+link edge core -title {Application traffic}
+interface edge ext0 -zone dmz -address 192.0.2.10/24
+provider address-plan -kind ipam -site east -used-by {edge} -endpoint ipam.example.test
+
+# Report input files use namespaced custom items. DNS ownership uses the SDK DSL.
+dns-zone example.test -by edge
+custom report/dns-zone-file example.test -labels {file example.zone zone dmz}
+custom report/service-map overrides -labels {file services.csv}
+custom report/nat-map translations -labels {file nat.csv}
+`;
+  function estateWord(word) {
+    if (!word) return "{}";
+    const special = /[\s{}[\]$;"\\]/;
+    if (!special.test(word) && !word.startsWith("#")) return word;
+    let depth = 0;
+    let balanced = !word.includes("\\");
+    for (const c of word) {
+      if (c === "{") depth++;
+      if (c === "}") depth--;
+      if (depth < 0) balanced = false;
+    }
+    if (balanced && depth === 0) return `{${word}}`;
+    return Array.from(word, (c) => {
+      if (c === "\n") return "\\n";
+      if (c === "\r") return "\\r";
+      if (c === "	") return "\\t";
+      return special.test(c) || c === "#" ? "\\" + c : c;
+    }).join("");
+  }
+
   // src/report-backend.ts
   var WasmBackend = class {
     constructor(wasm, wasmBytes) {
@@ -14,6 +302,15 @@
     async engineVersion() {
       await this.initPromise;
       return this.wasm.engine_version();
+    }
+    async highlightAdvisoryJson(source, signal) {
+      await this.initPromise;
+      signal.throwIfAborted();
+      return this.wasm.highlight_advisory_json(source);
+    }
+    async collectLive(origin, credentials) {
+      await this.initPromise;
+      return collectLiveConfiguration(this.wasm, origin, credentials);
     }
     async extractAll(files, passphrase) {
       return Promise.all(
@@ -79,10 +376,10 @@
           embedConsole: opts.embedConsole,
           architectureManifest: opts.manifest,
           reportId: opts.reportId,
-          settings: { ...opts.settings, vexRules: opts.vexRules, vexComplete: opts.vexComplete }
+          settings: { ...opts.settings, vexRules: opts.vexRules, vexComplete: opts.vexComplete, showSecrets: opts.showSecrets }
         })
       );
-      return { html, deviceCount: sources.length, locked: secretTotal > 0 && !opts.masterKey };
+      return { html, deviceCount: sources.length, locked: !!opts.showSecrets && secretTotal > 0 && !opts.masterKey };
     }
     async buildArchitecture(devicesJson, manifest) {
       await this.initPromise;
@@ -109,6 +406,16 @@
       } catch {
         return "";
       }
+    }
+    async highlightAdvisoryJson(source, signal) {
+      const response = await fetch(`${this.base}/highlight-advisory-json`, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        body: source,
+        signal
+      });
+      if (!response.ok) return void 0;
+      return await response.json() ?? void 0;
     }
     form(files, opts) {
       const fd = new FormData();
@@ -154,6 +461,9 @@
       return this.fail();
     }
     engineVersion() {
+      return this.fail();
+    }
+    highlightAdvisoryJson() {
       return this.fail();
     }
     probe() {
@@ -214,7 +524,6 @@
     const passNote = byId("passNote");
     const titleEl = byId("title");
     const consoleEl = byId("console");
-    const vexRulesEl = byId("vexRules");
     const vexCompleteEl = byId("vexComplete");
     const resultEl = byId("result");
     const openTab = byId("openTab");
@@ -234,24 +543,79 @@
     let ready = false;
     const encState = /* @__PURE__ */ new WeakMap();
     const backend = selectBackend();
-    function tclWord(s) {
-      return /[\s{}[\]$";\\]/.test(s) ? "{" + s + "}" : s;
-    }
-    function buildManifest() {
-      const raw = (manifestEl.value || "").trim();
-      if (raw) return raw;
-      const lines = [];
-      for (const f of files) {
-        const m = meta[f.name] || { role: "auto", tier: "" };
-        const parts = [];
-        if (m.role && m.role !== "auto") parts.push("-role " + m.role);
-        if (m.tier !== void 0 && m.tier !== "" && m.tier !== null) {
-          const t = parseInt(m.tier, 10);
-          if (!isNaN(t)) parts.push("-tier " + t);
-        }
-        if (parts.length) lines.push("device " + tclWord(f.name) + " " + parts.join(" "));
+    const advisoryRules = advisoryRulesEditor(backend, byId);
+    const liveSnapshots = /* @__PURE__ */ new WeakMap();
+    if (backend instanceof WasmBackend && location.protocol === "https:") {
+      const liveMode = new URLSearchParams(location.search).has("live");
+      if (liveMode) {
+        const panel = byId("liveBigip");
+        const address = byId("liveAddress");
+        const auth = byId("liveAuth");
+        const token = byId("liveToken");
+        const user = byId("liveUser");
+        const password = byId("livePassword");
+        const read = byId("liveRead");
+        const status = byId("liveStatus");
+        let allowedOrigin;
+        byId("privacyOffline").hidden = true;
+        byId("privacyLive").hidden = false;
+        panel.hidden = false;
+        panel.open = true;
+        backend.ready().then(() => {
+          read.disabled = false;
+        }).catch(() => void 0);
+        auth.addEventListener("change", () => {
+          byId("liveTokenFields").hidden = auth.value !== "token";
+          byId("liveBasicFields").hidden = auth.value !== "basic";
+          token.value = "";
+          password.value = "";
+        });
+        read.addEventListener("click", async () => {
+          read.disabled = true;
+          try {
+            const origin = managementOrigin(address.value);
+            if (!allowedOrigin) {
+              restrictConnections(origin);
+              allowedOrigin = origin;
+              address.readOnly = true;
+            }
+            const credentials = auth.value === "token" ? { token: token.value.trim() } : { username: user.value.trim(), password: password.value };
+            token.value = "";
+            user.value = "";
+            password.value = "";
+            status.textContent = "Reading BIG-IP configuration\u2026";
+            const { source, missing } = await backend.collectLive(origin, credentials);
+            files = files.filter((file) => !liveSnapshots.has(file));
+            liveSnapshots.set(source, missing);
+            addFiles([source]);
+            vexCompleteEl.checked = false;
+            status.textContent = missing.length ? `Snapshot ready. Unavailable object types: ${missing.join(", ")}.` : "Snapshot ready. Select Generate report.";
+          } catch (error) {
+            status.textContent = error instanceof Error ? error.message : "The BIG-IP read failed.";
+          } finally {
+            read.disabled = false;
+          }
+        });
+      } else {
+        byId("liveLink").hidden = false;
       }
-      return lines.join("\n");
+    }
+    manifestEl.placeholder = DSL_GUIDE;
+    function buildManifest() {
+      const raw = manifestEl.value.trim();
+      if (raw) return raw;
+      const devices = [];
+      files.forEach((f, index) => {
+        const metadata = meta[f.name];
+        const labels = `report-source ${estateWord(f.name)}`;
+        const role = metadata?.role && metadata.role !== "auto" ? ` role ${estateWord(metadata.role)}` : "";
+        const tier = metadata?.tier === "" || metadata?.tier == null ? NaN : Number(metadata.tier);
+        if (role || Number.isInteger(tier)) {
+          const level = Number.isInteger(tier) ? ` -tier ${tier}` : "";
+          devices.push(`device input-${index + 1} -labels ${estateWord(labels + role)}${level}`);
+        }
+      });
+      return devices.length ? ["estate report", ...devices].join("\n") : "";
     }
     function saveManifestState() {
       try {
@@ -413,7 +777,7 @@
         li.appendChild(rm);
         fileListEl.appendChild(li);
       });
-      byId("archAdv").style.display = files.length > 1 ? "" : "none";
+      byId("archAdv").style.display = files.length ? "" : "none";
       updateReady();
     }
     function updateReady() {
@@ -565,7 +929,7 @@
       ready = true;
       try {
         const v = await backend.engineVersion();
-        if (v) verEl.textContent = "engine v" + v;
+        if (v) verEl.textContent = "v" + v;
       } catch {
       }
       setStatus("ready \u2014 pick a config to begin", "ok");
@@ -574,9 +938,10 @@
     }).catch((e) => setStatus("failed to load the engine: " + String(e), "err"));
     passEl.addEventListener("input", () => void probeSecrets());
     function utcStamp() {
-      const d = /* @__PURE__ */ new Date();
-      const p = (n) => String(n).padStart(2, "0");
-      return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()) + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" + p(d.getUTCSeconds()) + " UTC";
+      const date = /* @__PURE__ */ new Date();
+      const [day, time] = date.toISOString().split("T");
+      const month = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(date);
+      return `${day.slice(0, 4)}-${month}-${day.slice(8)} ${time.slice(0, 8)} UTC`;
     }
     function stampName() {
       const d = /* @__PURE__ */ new Date();
@@ -608,7 +973,7 @@
     }
     function revealMku(count) {
       mkuGroup.style.display = "";
-      mkuNote.textContent = count + " encrypted secret" + (count === 1 ? "" : "s") + " detected (SSL private-key passphrases, \u2026). Enter the unit master key (f5mku -K) to decrypt and reveal them \u2014 without it those values stay locked in the report. Decryption happens here in your browser; the key is never sent anywhere.";
+      mkuNote.textContent = count + " encrypted secret" + (count === 1 ? "" : "s") + " detected (SSL private-key passphrases, \u2026). Enter the unit master key (f5mku -K) and select \u201CShow the values of secrets\u201D to see them in the report. Decryption happens here in your browser; the key is never sent anywhere.";
     }
     async function probeSecrets() {
       if (!ready || files.length === 0 || mkuGroup.style.display !== "none") return;
@@ -631,12 +996,16 @@
       }, 30);
     });
     async function run() {
-      const advisoryFile = vexRulesEl.files?.[0];
-      if (advisoryFile && advisoryFile.size > 1024 * 1024) {
-        throw new Error("Choose an advisory rules file smaller than 1 MB.");
+      const settings = currentSettings();
+      const liveSources = files.filter((file) => liveSnapshots.has(file));
+      if (liveSources.length) {
+        const missing = liveSources.flatMap((file) => liveSnapshots.get(file) ?? []);
+        const scope = "This report includes an iControl REST snapshot. It covers the software version, virtual servers, pools and members, nodes, iRules, TLS profiles and certificate metadata. The reads took place in sequence.";
+        const gaps = missing.length ? ` Unavailable object types: ${missing.join(", ")}.` : "";
+        settings.frontMatter = `${scope}${gaps}
+
+${settings.frontMatter ?? ""}`;
       }
-      const vexRules = await advisoryFile?.text();
-      if (advisoryFile && !vexRules?.trim()) throw new Error("The advisory rules file is empty.");
       const opts = {
         passphrase: passGroup.style.display === "none" ? "" : passEl.value,
         masterKey: mkuGroup.style.display === "none" ? "" : byId("mku").value.trim(),
@@ -645,9 +1014,10 @@
         manifest: buildManifest(),
         generatedAt: utcStamp(),
         reportId: reportId(),
-        settings: currentSettings(),
-        vexRules,
-        vexComplete: vexCompleteEl.checked
+        settings,
+        vexRules: advisoryRules.value(),
+        vexComplete: !liveSources.length && vexCompleteEl.checked,
+        showSecrets: byId("showSecrets").checked
       };
       const res = await backend.generate(files, opts);
       if (res.locked) revealMku(1);

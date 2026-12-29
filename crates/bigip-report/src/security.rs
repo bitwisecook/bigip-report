@@ -13,7 +13,7 @@
 //!
 //! # What is inspected
 //!
-//! * The parsed `bigip.conf`/SCF text (via [`bigip_conf::parser::parse_bigip_conf`]
+//! * The parsed `bigip.conf`/SCF text (via [`bigip_conf_tree::parser::parse_bigip_conf`]
 //!   and the same low-level block/property helpers `certs.rs`/`secrets.rs`
 //!   use) — `auth user` (credential + shell + role), `auth password-policy`,
 //!   and `sys snmp` communities.
@@ -29,8 +29,8 @@
 //!
 //! F5's per-service management hardening — `sys sshd` (remote root / shell
 //! restrictions) and `sys httpd` (management GUI TLS/HTTP settings) — is not
-//! covered: the generated BIG-IP object model ([`bigip_conf::model::gen`])
-//! keeps both as untyped [`bigip_conf::model::BigipMinimalObject`]s (identity
+//! covered: the generated BIG-IP object model ([`bigip_conf_tree::model::gen`])
+//! keeps both as untyped [`bigip_conf_tree::model::BigipMinimalObject`]s (identity
 //! and description only, no properties preserved), so a rule has no fields
 //! to read. Hand-editing those `@generated … do not edit` files was judged
 //! higher-risk than shipping without the checks; giving the two kinds typed
@@ -43,10 +43,12 @@
 //! bug: the report tells you what it *couldn't* check, rather than staying
 //! silent about it.
 
-use bigip_conf::model::ModelObject;
-use bigip_conf::parser::driver::parse_bigip_conf;
-use bigip_conf::parser::helpers::{extract_blocks, parse_keyed_block_entries, parse_properties};
 use bigip_conf::secrets::collect_secrets as collect_raw_secrets;
+use bigip_conf_tree::model::ModelObject;
+use bigip_conf_tree::parser::driver::parse_bigip_conf;
+use bigip_conf_tree::parser::helpers::{
+    extract_blocks, parse_keyed_block_entries, parse_properties,
+};
 use serde_json::{Map, Value as J, json};
 
 use crate::crypt::{self, Verdict};
@@ -131,7 +133,7 @@ impl Finding {
 struct Ctx<'a> {
     source: &'a str,
     auth_users: Vec<AuthUserFacts>,
-    password_policy: Option<bigip_conf::model::BigipAuthPasswordPolicy>,
+    password_policy: Option<bigip_conf_tree::model::BigipAuthPasswordPolicy>,
     files: &'a [J],
 }
 
@@ -379,7 +381,7 @@ fn check_snmp_communities(id: &'static str, ctx: &Ctx) -> Vec<Finding> {
         let community_name = props
             .iter()
             .find(|(k, _)| k == "community-name")
-            .map_or_default(|(_, v)| bigip_conf::parser::helpers::unquote(v).to_owned());
+            .map_or_default(|(_, v)| bigip_conf_tree::parser::helpers::unquote(v).to_owned());
         let access = props
             .iter()
             .find(|(k, _)| k == "access")
@@ -401,7 +403,7 @@ fn check_snmp_communities(id: &'static str, ctx: &Ctx) -> Vec<Finding> {
             } else {
                 "Default SNMP community string"
             },
-            evidence: format!("community `{name}` uses the default string \"{community_name}\" with {access} access"),
+            evidence: format!("community `{name}` uses a default string with {access} access"),
             remediation: "Replace the community string with a unique, hard-to-guess value, and prefer SNMPv3 with authentication/privacy over v1/v2c communities.",
             source: format!("sys snmp communities {name}"),
             reference: None,

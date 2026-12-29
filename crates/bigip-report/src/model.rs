@@ -13,6 +13,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
 
+use bigip_conf::hide::hide_secrets;
 use bigip_conf::vex::{self, Coverage, Rules};
 use regex::Regex;
 use serde_json::{Map, Value as J};
@@ -20,9 +21,11 @@ use tcl_bigip_schema::profile_defaults::{BigipVersion, profile_field_defaults};
 use tcl_registry::events::EventRegistry;
 
 use crate::jutil::{barr, bbool, bstr, sarr, truthy};
-use crate::query::{Source, query_each};
+use crate::query::{Estate, LiveDevice, Source, query};
+use crate::render::RenderOptions;
 use crate::rule_findings::{EmbeddedIruleFindings, embedded_irule_findings};
 use bigip_conf::value::{Address, Destination};
+use f5q_query::{QueryOptions, ReadOnlySession};
 
 /// Whether `uri` names an iApp presentation source. The LSP recognises the
 /// same conventional names; reports use the URI because a UCS/SCF source has
@@ -315,6 +318,20 @@ fn add_config_diagnostics(
 /// The F5Q engine version embedded in the report header.
 pub const ENGINE_VERSION: &str = f5q_query::VERSION;
 
+/// The linked F5Q crate version and source revision for the rendered credit.
+#[must_use]
+pub fn engine_build_version() -> String {
+    let revision = env!("F5Q_SOURCE_REVISION");
+    let build = env!("F5Q_SOURCE_BUILD");
+    if revision.is_empty() || revision == "unknown" {
+        ENGINE_VERSION.to_owned()
+    } else if build.is_empty() {
+        format!("{ENGINE_VERSION}+g{revision}")
+    } else {
+        format!("{ENGINE_VERSION}-{build}+g{revision}")
+    }
+}
+
 /// The short git commit hash the generator was built from, stamped by
 /// `build.rs`. `"unknown"` when the build carried no git metadata.
 pub const GIT_HASH: &str = env!("GIT_HASH");
@@ -433,11 +450,19 @@ fn py_str(v: &J) -> String {
 }
 
 /// Unwrap engine `ObjectRef` dicts (`{kind, full-path, fields}`) to `fields`.
-fn fields_of(rows: Vec<J>) -> Vec<Map<String, J>> {
+fn fields_of(rows: Vec<J>, observations: &mut Vec<J>) -> Vec<Map<String, J>> {
     rows.into_iter()
         .filter_map(|r| match r {
             J::Object(mut m) if m.contains_key("fields") => match m.remove("fields") {
-                Some(J::Object(f)) => Some(f),
+                Some(J::Object(f)) => {
+                    if m.get("fieldStates")
+                        .and_then(J::as_object)
+                        .is_some_and(|states| !states.is_empty())
+                    {
+                        observations.push(J::Object(m));
+                    }
+                    Some(f)
+                }
                 _ => None,
             },
             _ => None,
@@ -607,8 +632,13 @@ fn clean_arr(m: &Map<String, J>, key: &str) -> Vec<J> {
 
 /// Map every object's full-path to the full-paths that reference it (the
 /// engine's `referenced_by` graph builtin, surfaced verbatim).
-fn refmap(rows: Vec<J>) -> HashMap<String, Vec<J>> {
+fn refmap(session: &ReadOnlySession, container: &str) -> HashMap<String, Vec<J>> {
+    let expr = format!("{container}[] | {{p: .\"full-path\", by: referenced_by(.)}}");
     let mut out: HashMap<String, Vec<J>> = HashMap::new();
+    let rows = match query(session, &expr) {
+        Ok(r) => r,
+        Err(_) => return out,
+    };
     for r in rows {
         if let J::Object(m) = r {
             let p = m.get("p").and_then(J::as_str).unwrap_or("").to_string();
@@ -1737,36 +1767,33 @@ fn order_virtual_profiles(device: &mut Map<String, J>) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_device(
     uri: &str,
     source: &str,
+    raw: &str,
     all_sources: &[Source],
+    estate: &Estate,
     cert_pems: &HashMap<String, String>,
     files: &[J],
     analysis_time: i64,
+    show_secrets: bool,
 ) -> J {
     let sources: Vec<Source> = vec![(uri.to_string(), source.to_string())];
-
-    // One read of the source gives each container and each reference map.
-    let containers = || {
-        [CONTAINERS, GTM_CONTAINERS, SECURITY_CONTAINERS]
-            .into_iter()
-            .flatten()
+    let opts = QueryOptions {
+        show_secrets,
+        ..estate.options(&sources)
     };
-    let expressions: Vec<String> = containers()
-        .map(|(_, container)| format!("{container}[]"))
-        .chain(REFERABLE.iter().map(|name| {
-            let container = container_path(name);
-            format!("{container}[] | {{p: .\"full-path\", by: referenced_by(.)}}")
-        }))
+
+    let session = ReadOnlySession::new(&sources, opts)
+        .expect("report source options have no side inputs or merge");
+    let mut field_observations = Map::new();
+
+    // All reference walks and inventory queries share the source's graph.
+    let refmaps: HashMap<&str, HashMap<String, Vec<J>>> = REFERABLE
+        .iter()
+        .map(|name| (*name, refmap(&session, container_path(name))))
         .collect();
-    let mut results = query_each(&expressions, &sources).into_iter();
-    let mut container_rows: HashMap<&str, Vec<J>> = containers()
-        .map(|(key, _)| *key)
-        .zip(results.by_ref())
-        .collect();
-    let refmaps: HashMap<&str, HashMap<String, Vec<J>>> =
-        REFERABLE.iter().copied().zip(results.map(refmap)).collect();
 
     let empty_refmap: HashMap<String, Vec<J>> = HashMap::new();
 
@@ -1778,7 +1805,9 @@ fn collect_device(
 
     let mut device = Map::new();
     device.insert("uri".into(), J::String(uri.into()));
-    device.insert("name".into(), J::String(device_name(uri, source)));
+    let name = estate.names.get(uri).cloned();
+    let name = name.unwrap_or_else(|| device_name(uri, source));
+    device.insert("name".into(), J::String(name));
     device.insert("tmshVersion".into(), J::String(tmsh));
     device.insert(
         "releaseLifecycle".into(),
@@ -1792,8 +1821,13 @@ fn collect_device(
     add_config_diagnostics(&mut device, uri, source, all_sources);
     device.insert("gtmRules".into(), collect_gtm_rules(source));
 
-    for (key, _) in CONTAINERS {
-        let rows = fields_of(container_rows.remove(key).unwrap_or_default());
+    for (key, container) in CONTAINERS {
+        let mut observed = Vec::new();
+        let rows = fields_of(
+            query(&session, &format!("{container}[]")).unwrap_or_default(),
+            &mut observed,
+        );
+        field_observations.insert((*key).into(), J::Array(observed));
         let used = refmaps.get(key).unwrap_or(&empty_refmap);
         let shaped: Vec<J> = match *key {
             "virtuals" => rows.iter().map(shape_virtual).collect(),
@@ -1829,8 +1863,13 @@ fn collect_device(
     // containers — these feed the GTM section and the cross-device architecture
     // linker (a GTM server's virtual-server destinations point at LTM virtuals).
     let gtm_used: HashMap<String, Vec<J>> = HashMap::new();
-    for (key, _) in GTM_CONTAINERS {
-        let rows = fields_of(container_rows.remove(key).unwrap_or_default());
+    for (key, container) in GTM_CONTAINERS {
+        let mut observed = Vec::new();
+        let rows = fields_of(
+            query(&session, &format!("{container}[]")).unwrap_or_default(),
+            &mut observed,
+        );
+        field_observations.insert((*key).into(), J::Array(observed));
         let shaped: Vec<J> = match *key {
             "gtmWideips" => rows
                 .iter()
@@ -1849,8 +1888,13 @@ fn collect_device(
     }
 
     // AFM firewall + NAT inventory (the security posture view).
-    for (key, _) in SECURITY_CONTAINERS {
-        let rows = fields_of(container_rows.remove(key).unwrap_or_default());
+    for (key, container) in SECURITY_CONTAINERS {
+        let mut observed = Vec::new();
+        let rows = fields_of(
+            query(&session, &format!("{container}[]")).unwrap_or_default(),
+            &mut observed,
+        );
+        field_observations.insert((*key).into(), J::Array(observed));
         let shaped: Vec<J> = match *key {
             "firewallPolicies" => rows.iter().map(shape_fw_policy).collect(),
             "firewallRuleLists" => rows.iter().map(shape_fw_rule_list).collect(),
@@ -1865,6 +1909,8 @@ fn collect_device(
         device.insert((*key).into(), J::Array(shaped));
     }
 
+    device.insert("fieldObservations".into(), J::Object(field_observations));
+
     // Order each virtual's attached-profile list into protocol-stack order
     // now that both the virtuals and the typed profile inventory exist.
     order_virtual_profiles(&mut device);
@@ -1874,12 +1920,18 @@ fn collect_device(
     // `low_profile_base.conf`) so they can be hidden by default and kept out of
     // orphan analysis, counts and diagrams.
     let defaults = default_object_paths(source);
+    let supplied = estate.live.get(uri).map(LiveDevice::supplied);
+    let supplied = supplied.unwrap_or_default();
     for key in DISPLAY_KEYS {
+        let container = container_path(key).replace(['.', '"'], " ");
+        let container = container.split_whitespace().collect::<Vec<_>>().join(" ");
         if let Some(J::Array(objs)) = device.get_mut(*key) {
             for o in objs.iter_mut() {
                 if let Some(om) = o.as_object_mut() {
                     let fp = bstr(om, "fullPath");
-                    let is_def = defaults.contains(fp) || leaf(fp).starts_with("_sys_");
+                    let is_def = defaults.contains(fp)
+                        || leaf(fp).starts_with("_sys_")
+                        || supplied.contains(&(container.as_str(), fp));
                     om.insert("isDefault".into(), J::Bool(is_def));
                 }
             }
@@ -2061,12 +2113,11 @@ fn collect_device(
         crate::tls::collect_tls(source, bigip_version, cert_pems, analysis_time),
     );
 
-    // Secret inventory (Secrets tab). Values are clear text only when the
-    // config was decrypted with the f5mku master key upstream.
-    device.insert(
-        "secrets".into(),
-        J::Array(crate::secrets::collect_secrets(source)),
-    );
+    let mut secrets = crate::secrets::collect_secrets(raw);
+    if !show_secrets {
+        crate::secrets::hide_values(&mut secrets);
+    }
+    device.insert("secrets".into(), J::Array(secrets));
 
     // APM access-profile walk (APM tab): follow every `apm profile access` out
     // to its policy, items, agents and resources. Read from the config text —
@@ -2084,10 +2135,11 @@ fn collect_device(
         .and_then(J::as_array)
         .cloned()
         .unwrap_or_default();
-    device.insert(
-        "forensics".into(),
-        crate::forensics::collect_forensics(files, &rule_slice),
-    );
+    let mut forensics = crate::forensics::collect_forensics(files, &rule_slice);
+    if !show_secrets {
+        crate::forensics::hide_content(&mut forensics);
+    }
+    device.insert("forensics".into(), forensics);
 
     // Offline security-posture findings (Security tab): default credentials,
     // SNMP/password-policy weaknesses, plaintext secrets, exposed private
@@ -2095,7 +2147,7 @@ fn collect_device(
     // table, the crypt verification it relies on, and the documented limits.
     device.insert(
         "security".into(),
-        crate::security::collect_security(source, files),
+        crate::security::collect_security(raw, files),
     );
 
     // Tag every displayed object with its partition (from the full path) and
@@ -2247,7 +2299,16 @@ fn collect_device(
     counts.insert("files".into(), J::from(file_total));
     device.insert("counts".into(), J::Object(counts));
 
-    let ins = insights(&device);
+    let mut ins = insights(&device);
+    if let Some(live) = estate.live.get(uri) {
+        device.insert("live".into(), J::Bool(true));
+        device.insert("unread".into(), serde_json::json!(live.unread));
+        if !live.unread.is_empty() {
+            let kinds = live.unread.join(", ");
+            let text = format!("Not read from the device, so this page can be incomplete: {kinds}");
+            ins.insert(0, insight("danger", text));
+        }
+    }
     device.insert("insights".into(), J::Array(ins));
     J::Object(device)
 }
@@ -2357,19 +2418,53 @@ pub fn collect_model_with_vex(
     manifest: Option<&str>,
     vex_options: VexOptions<'_>,
 ) -> J {
+    let opts = RenderOptions {
+        title: title.to_owned(),
+        cert_pems: cert_pems.clone(),
+        files: files.clone(),
+        architecture: manifest.map(str::to_owned),
+        ..RenderOptions::default()
+    };
+    collect_estate_model(sources, &Estate::default(), &opts, vex_options)
+}
+
+/// [`collect_model_with_vex`] for sources that can be devices of an estate.
+///
+/// The model holds the value of a secret only with
+/// [`RenderOptions::show_secrets`].
+#[must_use]
+pub fn collect_estate_model(
+    sources: &[Source],
+    estate: &Estate,
+    opts: &RenderOptions,
+    vex_options: VexOptions<'_>,
+) -> J {
+    let show_secrets = opts.show_secrets;
+    let hidden: Vec<Source>;
+    let shown = if show_secrets {
+        sources
+    } else {
+        let hide = |(uri, text): &Source| (uri.clone(), hide_secrets(text).0);
+        hidden = sources.iter().map(hide).collect();
+        &hidden
+    };
     let analysis_time = crate::clock::now_epoch_seconds();
     let empty_pems = HashMap::new();
     let empty_files: Vec<J> = Vec::new();
     let devices: Vec<J> = sources
         .iter()
-        .map(|(uri, src)| {
+        .zip(shown)
+        .map(|((uri, raw), (_, src))| {
             let mut device = collect_device(
                 uri,
                 src,
-                sources,
-                cert_pems.get(uri).unwrap_or(&empty_pems),
-                files.get(uri).map_or(&empty_files, |v| v.as_slice()),
+                raw,
+                shown,
+                estate,
+                opts.cert_pems.get(uri).unwrap_or(&empty_pems),
+                opts.files.get(uri).map_or(&empty_files, Vec::as_slice),
                 analysis_time,
+                show_secrets,
             );
             let assessment = vex::assess(uri, src, vex_options.rules, vex_options.coverage);
             device["vexVersion"] = serde_json::json!(assessment.version);
@@ -2378,7 +2473,11 @@ pub fn collect_model_with_vex(
         })
         .collect();
 
-    let architecture = f5q_query::build_architecture(&devices, manifest);
+    let architecture = if let Some(text) = opts.architecture.as_deref() {
+        f5q_query::build_architecture(&devices, Some(text))
+    } else {
+        f5q_query::architecture::build_architecture_from_estates(&devices, &estate.definitions)
+    };
     let enrichment = crate::enrich::build_enrichment(&devices, &architecture);
 
     let mut totals: Map<String, J> = Map::new();
@@ -2398,14 +2497,20 @@ pub fn collect_model_with_vex(
         .collect();
 
     let mut model = Map::new();
-    model.insert("title".into(), J::String(title.into()));
-    model.insert("engine_version".into(), J::String(ENGINE_VERSION.into()));
+    model.insert("title".into(), J::String(opts.title.clone()));
+    model.insert("secretsShown".into(), J::Bool(show_secrets));
+    model.insert("engine_version".into(), J::String(engine_build_version()));
     model.insert("git_hash".into(), J::String(GIT_HASH.into()));
     model.insert("version".into(), J::String(GIT_DESCRIBE.into()));
     // Backend badge shown in the footer ("rust" here, "py" from the Python
     // generator's collect_model). Drives the `{{ backend }}` template variable.
     model.insert("backend".into(), J::String("rust".into()));
     model.insert("devices".into(), J::Array(devices));
+    if !estate.faults.is_empty() {
+        let faults = estate.faults.iter();
+        let faults = faults.map(|(name, why)| serde_json::json!({ "name": name, "reason": why }));
+        model.insert("unreadDevices".into(), faults.collect());
+    }
     model.insert("totals".into(), J::Object(totals));
     model.insert("container_order".into(), J::Array(container_order));
     model.insert("architecture".into(), architecture);

@@ -33,6 +33,14 @@ pub fn collect_secrets(scf: &str) -> Vec<J> {
         .collect()
 }
 
+/// Keep the object and the field of each secret, and drop its value.
+pub(crate) fn hide_values(secrets: &mut [J]) {
+    for secret in secrets {
+        secret["value"] = J::Null;
+        secret["hidden"] = J::Bool(true);
+    }
+}
+
 /// Count the `f5mku` `$M$…` encrypted secrets in `scf`.
 ///
 /// Used to decide whether a master key is *needed* at all — the UI only asks for

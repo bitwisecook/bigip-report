@@ -102,18 +102,21 @@ ltm virtual /Common/www_https_vs {
 
 
 def test_key_passphrase_encrypted_without_master_key():
-    c = collect_model([("inline.scf", SCF_ENC)], title="TLS")["devices"][0][
-        "certificates"
-    ][0]
+    c = collect_model([("inline.scf", SCF_ENC)], title="TLS", show_secrets=True)[
+        "devices"
+    ][0]["certificates"][0]
     assert c["hasKey"]
     assert c["keyPassphraseEncrypted"]
     assert c["keyPassphrase"].startswith("$M$")
 
 
 def test_master_key_decrypts_passphrase():
-    c = collect_model([("inline.scf", SCF_ENC)], title="TLS", master_key=F5MKU_KEY)[
-        "devices"
-    ][0]["certificates"][0]
+    c = collect_model(
+        [("inline.scf", SCF_ENC)],
+        title="TLS",
+        master_key=F5MKU_KEY,
+        show_secrets=True,
+    )["devices"][0]["certificates"][0]
     assert c["keyPassphrase"] == "KEY45678"
     assert not c["keyPassphraseEncrypted"]
 
@@ -131,7 +134,9 @@ def test_wrong_master_key_raises():
 
 # --- real certificate parsed out of the UCS filestore ------------------------
 
-_FIXTURE = str(Path(__file__).resolve().parents[3] / "fixtures" / "report" / "certs-chain.ucs")
+_FIXTURE = str(
+    Path(__file__).resolve().parents[3] / "fixtures" / "report" / "certs-chain.ucs"
+)
 
 
 def test_cert_fields_parsed_from_ucs_filestore():

@@ -1,3 +1,5 @@
+TEST_CARGO ?= cargo
+
 .PHONY: setup assets test wheel zipapp browser console
 
 setup:
@@ -7,7 +9,7 @@ assets:
 	cd frontend && npm ci && npm run build
 
 test:
-	cargo test --locked --workspace --all-features
+	$(TEST_CARGO) test --locked --workspace --all-features
 	cd frontend && npm run typecheck && npm run lint && node --test src/network/address.test.mjs
 
 wheel: assets

@@ -18,6 +18,13 @@
 
 use wasm_bindgen::prelude::*;
 
+mod live;
+
+#[wasm_bindgen]
+pub fn highlight_advisory_json(source: &str) -> Option<String> {
+    bigip_report::highlight_advisory_json(source)
+}
+
 use bigip_archive::{UcsError, is_pgp_bytes, is_ucs_bytes, ucs_archive_to_scf};
 use bigip_conf::vex::{Coverage, Rules, bundled_rules};
 use bigip_report::{
@@ -92,8 +99,6 @@ pub fn extract_cert_files(
     use std::collections::BTreeMap;
 
     use bigip_archive::read_ucs_member;
-    use bigip_conf::model::ModelObject;
-    use bigip_conf::parser::driver::parse_bigip_conf;
 
     let is_ucs_ext = std::path::Path::new(name)
         .extension()
@@ -105,25 +110,8 @@ pub fn extract_cert_files(
 
     let provider = || archive_passphrase(passphrase);
 
-    let config = parse_bigip_conf(scf, "Common");
     let mut map: BTreeMap<String, String> = BTreeMap::new();
-    for placed in &config.objects {
-        let (cache_path, source_path) = match &placed.object {
-            ModelObject::SysFileSslCert(file) => (&file.cache_path, &file.source_path),
-            ModelObject::SysFileSslKey(file) => (&file.cache_path, &file.source_path),
-            _ => continue,
-        };
-        let member = if cache_path.is_empty() {
-            source_path
-                .strip_prefix("file://")
-                .unwrap_or(source_path)
-                .to_owned()
-        } else {
-            cache_path.clone()
-        };
-        if member.is_empty() || map.contains_key(&member) {
-            continue;
-        }
+    for member in bigip_report::certificate_file_members(scf, true) {
         if let Ok(pem) = read_ucs_member(bytes, &member, &provider, name) {
             map.insert(member, String::from_utf8_lossy(&pem).into_owned());
         }
@@ -292,6 +280,7 @@ pub fn generate_report(
         copyright: setting("copyright"),
         front_matter: setting("frontMatter"),
         logo: setting("logo"),
+        show_secrets: settings["showSecrets"].as_bool().unwrap_or(false),
     };
     let rules: Option<Rules> = settings
         .get("vexRules")
@@ -341,7 +330,7 @@ pub fn manual(_topic: &str) -> String {
 /// The report engine version string (for the page's status line).
 #[wasm_bindgen]
 pub fn engine_version() -> String {
-    bigip_report::ENGINE_VERSION.to_string()
+    bigip_report::engine_build_version()
 }
 
 #[cfg(test)]

@@ -10,7 +10,8 @@
       var revealable = rows.filter(function(r) {
         return r.querySelector(".secret-reveal");
       });
-      var encrypted = rows.length - revealable.length;
+      var hidden = panel.querySelectorAll("tr.secret-row[data-hidden]").length;
+      var encrypted = rows.length - revealable.length - hidden;
       function toggle(row, show) {
         var val = row.querySelector(".secret-val");
         var mask = row.querySelector(".secret-mask");
@@ -36,6 +37,7 @@
       if (!summary) return;
       var parts = [];
       if (revealable.length) parts.push("<b>" + revealable.length + "</b> decrypted");
+      if (hidden) parts.push("<b>" + hidden + "</b> hidden");
       if (encrypted) parts.push("<b>" + encrypted + "</b> still encrypted (supply f5mku to reveal)");
       summary.innerHTML = parts.join(" \xB7 ");
       if (revealable.length) {

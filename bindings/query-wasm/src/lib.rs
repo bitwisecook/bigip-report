@@ -49,6 +49,8 @@ pub fn run_query(
 
     let opts = QueryOptions {
         merge,
+        // The report decides which values its text holds.
+        show_secrets: true,
         ..QueryOptions::default()
     };
     let result =

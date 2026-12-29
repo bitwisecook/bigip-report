@@ -8,12 +8,8 @@
 <html lang="en" data-theme="auto">
 <head>
 <meta charset="utf-8">
-<!-- Content-Security-Policy, substituted per backend (see build-wasm.sh /
-     web.py). The in-browser app is fully self-contained and gets `connect-src
-     'none'` so it can NEVER make a network request — the config never leaves the
-     browser; the f5report server page gets `connect-src 'self'` so its
-     ServerBackend can reach its own /probe and /generate. Either way no external
-     origin is reachable. -->
+<!-- The browser build blocks connections in offline mode and restricts live
+     reads to the selected HTTPS BIG-IP. The server build uses its own origin. -->
 <meta http-equiv="Content-Security-Policy" content="__CSP__">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
@@ -31,9 +27,13 @@ __STYLES__
 
   <div class="privacy" id="privacy">
     <span class="lock" aria-hidden="true">🔒</span>
-    <div>
+    <div id="privacyOffline">
       <b>Everything runs entirely in your browser.</b> Your configuration is read, decrypted and rendered locally by WebAssembly on <em>this device</em>. It is <b>never uploaded</b> — no server, no API, no network request touches your data. Once this page has loaded you can even go offline (or save it and open it from disk) and it still works.
       <div class="small">Encrypted UCS files are decrypted in-page with a pure-Rust OpenPGP implementation; the passphrase you enter never leaves the browser either.</div>
+    </div>
+    <div id="privacyLive" hidden>
+      <b>Your browser generates the report locally.</b> Only the BIG-IP you select receives requests.
+      The generated report is a snapshot you can open offline.
     </div>
   </div>
 
@@ -44,19 +44,46 @@ __STYLES__
       <div class="sub"><code>.ucs</code> (plain or encrypted) · <code>bigip.conf</code> · <code>.scf</code> — one or more devices</div>
     </div>
     <input type="file" id="picker" multiple accept=".ucs,.scf,.conf,.txt,text/plain,application/octet-stream">
+    <p id="liveLink" class="hint" hidden><a href="?live">Use a live BIG-IP</a></p>
+    <details class="settings-adv" id="liveBigip" hidden>
+      <summary>Live BIG-IP · iControl REST</summary>
+      <p class="sub">Your browser generates the report locally. It connects to the BIG-IP or the local proxy you enter.
+        The proxy forwards credentials to its configured BIG-IP. This app sends no telemetry and connects to no outside service.
+        For a direct connection, the BIG-IP must be reachable over HTTPS with a trusted certificate and permit this page’s origin.
+        Allow local network access in the browser if prompted.</p>
+      <p class="sub"><a href="https://github.com/bitwisecook/bigip-report/blob/main/docs/live-report.md"
+        target="_blank" rel="noopener noreferrer">Set up or troubleshoot live access</a></p>
+      <p class="sub">The report reads the software version, virtual servers, pools and members, nodes, iRules,
+        TLS profiles and certificate metadata. These reads occur in sequence. Use a UCS or SCF for wider coverage.</p>
+      <label class="fld" for="liveAddress">BIG-IP or local proxy URL</label>
+      <input id="liveAddress" type="url" placeholder="https://bigip.example.net" autocomplete="off">
+      <label class="fld" for="liveAuth">Authentication</label>
+      <select id="liveAuth">
+        <option value="token">iControl REST token</option>
+        <option value="basic">Local username and password</option>
+      </select>
+      <div id="liveTokenFields">
+        <label class="fld" for="liveToken">Token</label>
+        <input id="liveToken" type="password" autocomplete="off">
+      </div>
+      <div id="liveBasicFields" hidden>
+        <label class="fld" for="liveUser">Username</label>
+        <input id="liveUser" type="text" autocomplete="off">
+        <label class="fld" for="livePassword">Password</label>
+        <input id="livePassword" type="password" autocomplete="off">
+      </div>
+      <div class="arch-adv-actions">
+        <button class="ghost" type="button" id="liveRead" disabled>Read configuration</button>
+        <a href="./">Back to offline mode</a>
+      </div>
+      <p class="hint" id="liveStatus" role="status"></p>
+    </details>
     <ul class="files" id="fileList"></ul>
 
     <details class="arch-adv" id="archAdv" style="display:none">
       <summary>Architecture — how these devices relate <span class="hint" style="font-weight:400">(optional)</span></summary>
-      <p class="sub" style="margin:.5rem 0">Give each file a <b>role</b> and <b>tier</b> above to describe the topology — e.g. a GTM at tier 0 in front of an LTM tier 1 in front of an LTM tier 2. Inter-device links are auto-detected from address overlap (a pool member or GTM server address that another device serves), and drawn in the report's Architecture view. To declare links explicitly, define network zones, DNS zones or NAT/service maps, or override the auto result, write a small <b>Tcl manifest</b> below — it wins over the per-file choices, and is remembered in this browser.</p>
-      <textarea id="manifest" rows="7" spellcheck="false" placeholder='# a small Tcl script — one command per device / link / zone
-device gtm.ucs  -role gtm -tier 0 -label "DNS Edge"
-device edge.ucs -role ltm -tier 1
-device core.ucs -role ltm -tier 2
-
-# links are auto-detected; declare extras here
-link gtm.ucs  edge.ucs
-link edge.ucs core.ucs -label internal'></textarea>
+      <p class="sub" style="margin:.5rem 0">Paste the same estate definition that you use with the BIG-IP SDK. Start it with <code>estate NAME</code>. Use it to declare devices, tiers, links and service providers. The report can still infer links from matching addresses. Existing report manifests also work.</p>
+      <textarea id="manifest" rows="7" spellcheck="false" aria-label="Estate definition" placeholder="estate report"></textarea>
       <div class="arch-adv-actions">
         <button type="button" id="manifestFromFiles" class="ghost">Fill from files above</button>
         <button type="button" id="manifestSave" class="ghost">Save .tcl ↓</button>
@@ -111,16 +138,32 @@ link edge.ucs core.ucs -label internal'></textarea>
     <div id="mkuGroup" style="display:none; margin-top:1rem;">
       <label class="fld" for="mku">Master key <span class="hint" style="font-weight:400">(<code>f5mku -K</code>)</span></label>
       <input type="password" id="mku" autocomplete="off" placeholder="base64 unit master key — decrypts $M$ secrets">
-      <p class="hint" id="mkuNote">This config contains encrypted secrets (SSL private-key passphrases, …). Enter the unit master key to decrypt and reveal them — without it those values stay locked in the report. Decryption happens here in your browser; the key is never sent anywhere.</p>
+      <p class="hint" id="mkuNote">This config contains encrypted secrets (SSL private-key passphrases, …). Enter the unit master key and select “Show the values of secrets” to see them in the report. Decryption happens here in your browser; the key is never sent anywhere.</p>
     </div>
 
+    <label class="check"><input type="checkbox" id="showSecrets"> Show the values of secrets (the report then holds passwords, keys and community names)</label>
     <label class="check"><input type="checkbox" id="console" checked> Embed the in-browser <code>f5-query</code> console (larger file)</label>
 
     <details class="settings-adv">
       <summary>CVE applicability (VEX)</summary>
       <p class="sub">Use the bundled advisories or choose a reviewed rules file. Add and review statements in the generated report’s Security panel.</p>
       <label class="fld" for="vexRules">Advisory rules JSON <span class="hint">Optional</span></label>
-      <input type="file" id="vexRules" accept=".json,application/json">
+      <div id="vexRulesTarget">
+        <button type="button" class="drop rules-drop" id="vexRulesOpen" aria-controls="vexRulesEditor">
+          Drop a JSON file here or click to paste JSON
+        </button>
+        <div class="rules-editor" id="vexRulesEditor" hidden>
+          <pre id="vexRulesHighlight" aria-hidden="true"></pre>
+          <textarea id="vexRules" rows="8" spellcheck="false" autocapitalize="off"
+            autocomplete="off" wrap="off" aria-describedby="vexRulesStatus"></textarea>
+        </div>
+      </div>
+      <div class="arch-adv-actions">
+        <button class="ghost" type="button" id="vexRulesChoose">Choose JSON file</button>
+        <button class="ghost" type="button" id="vexRulesClear" hidden>Clear</button>
+        <input type="file" id="vexRulesFile" accept=".json,application/json" hidden>
+      </div>
+      <p class="hint" id="vexRulesStatus" role="status"></p>
       <label class="check"><input type="checkbox" id="vexComplete"> Every device snapshot includes all configuration required by the rules</label>
     </details>
 
@@ -139,8 +182,8 @@ link edge.ucs core.ucs -label internal'></textarea>
   </div>
 
   <footer>
-    Powered by <a href="https://github.com/bitwisecook/tcl-lsp" rel="noopener">tcl-lsp</a>'s BIG-IP query engine ·
-    <span id="ver"></span>
+    Powered by <a href="https://github.com/bitwisecook/f5q-rs" rel="noopener">f5q</a>'s BIG-IP query engine ·
+    <span id="ver"></span> · Rendered __RENDERED_AT__
   </footer>
 </div>
 

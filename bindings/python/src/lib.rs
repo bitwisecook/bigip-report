@@ -26,8 +26,9 @@ use pyo3::types::{PyDict, PyList, PyString, PyTuple};
 
 use bigip_archive::{is_pgp_bytes, is_ucs_bytes, read_ucs_member, ucs_archive_to_scf};
 use bigip_archive_input::{PassphraseOptions, resolve_passphrase};
+use f5q_query::facts::FieldStatus;
 use f5q_query::value::Value;
-use f5q_query::{InputSpec, QueryOptions, SideInput, run_query};
+use f5q_query::{InputSpec, QueryOptions, ReadOnlySession, SideInput, run_query};
 
 create_exception!(
     _engine,
@@ -138,7 +139,7 @@ fn coerce_sources(sources: &Bound<'_, PyAny>) -> PyResult<Vec<(String, String)>>
 /// `per_file=True`, in which case it returns `[(uri, [values]), …]` in source
 /// order.
 #[pyfunction]
-#[pyo3(signature = (expr, sources, *, merge=false, partitions=None, enable_probes=false, per_file=false, side_inputs=None))]
+#[pyo3(signature = (expr, sources, *, merge=false, partitions=None, enable_probes=false, per_file=false, side_inputs=None, show_secrets=false))]
 fn query(
     expr: &str,
     sources: &Bound<'_, PyAny>,
@@ -150,6 +151,7 @@ fn query(
     // the named input format (json/jsonl/csv/f5log/zone) and bound to `$name`
     // for the query to reference (e.g. `$nat`, `$dns`, `$services`, `$cidrNames`).
     side_inputs: Option<Vec<(String, String, String)>>,
+    show_secrets: bool,
 ) -> PyResult<Py<PyAny>> {
     let py = sources.py();
     let sources = coerce_sources(sources)?;
@@ -168,6 +170,7 @@ fn query(
         enable_probes,
         merge,
         side_inputs: side,
+        show_secrets,
         ..QueryOptions::default()
     };
 
@@ -202,6 +205,39 @@ fn query(
         }
     }
     Ok(out.into_any().unbind())
+}
+
+/// Evaluate the report's queries against one immutable object graph per source.
+#[pyfunction]
+fn report_queries(sources: &Bound<'_, PyAny>, expressions: Vec<String>) -> PyResult<Py<PyDict>> {
+    let py = sources.py();
+    let sources = coerce_sources(sources)?;
+    let session = ReadOnlySession::new(&sources, QueryOptions::default())
+        .map_err(|error| QueryError::new_err(error.to_string()))?;
+    let results = PyDict::new(py);
+    for expression in expressions {
+        let values = session
+            .query(&expression)
+            .map_err(|error| QueryError::new_err(error.to_string()))?;
+        let rows = PyList::empty(py);
+        for value in values.iter().flat_map(|(_, rows)| rows) {
+            let row = value_to_py(py, value)?;
+            if let Value::ObjectRef(object) = value {
+                let states = PyDict::new(py);
+                for (field, state) in &object.statuses {
+                    if *state != FieldStatus::Stated {
+                        states.set_item(field, state.as_str())?;
+                    }
+                }
+                row.bind(py)
+                    .cast::<PyDict>()?
+                    .set_item("fieldStates", states)?;
+            }
+            rows.append(row)?;
+        }
+        results.set_item(expression, rows)?;
+    }
+    Ok(results.unbind())
 }
 
 /// Resolve a single path to `(uri, text)`, extracting a UCS when needed.
@@ -316,9 +352,9 @@ fn sys_file_ssl_certs_x509(
     sources: &Bound<'_, PyAny>,
     passphrase: Option<String>,
 ) -> PyResult<String> {
-    use bigip_conf::canonical::Canon;
-    use bigip_conf::model::ModelObject;
-    use bigip_conf::parser::driver::parse_bigip_conf;
+    use bigip_conf_tree::canonical::Canon;
+    use bigip_conf_tree::model::ModelObject;
+    use bigip_conf_tree::parser::driver::parse_bigip_conf;
 
     let sources = coerce_sources(sources)?;
     let mut out: Vec<serde_json::Value> = Vec::new();
@@ -407,9 +443,9 @@ enum SysFileKind {
 }
 
 fn collect_sys_file_objects(sources: &Bound<'_, PyAny>, kind: SysFileKind) -> PyResult<String> {
-    use bigip_conf::canonical::Canon;
-    use bigip_conf::model::ModelObject;
-    use bigip_conf::parser::driver::parse_bigip_conf;
+    use bigip_conf_tree::canonical::Canon;
+    use bigip_conf_tree::model::ModelObject;
+    use bigip_conf_tree::parser::driver::parse_bigip_conf;
 
     let sources = coerce_sources(sources)?;
     let mut out: Vec<serde_json::Value> = Vec::new();
@@ -485,6 +521,12 @@ fn list_secrets(text: &str) -> PyResult<String> {
         .collect();
     serde_json::to_string(&serde_json::Value::Array(out))
         .map_err(|e| QueryError::new_err(e.to_string()))
+}
+
+/// Put `<REDACTED>` in place of each secret in an SCF/`bigip.conf` text.
+#[pyfunction]
+fn hide_secrets(text: &str) -> String {
+    bigip_conf::hide::hide_secrets(text).0
 }
 
 /// Run every model-level BIG-IP configuration diagnostic as JSON.
@@ -681,16 +723,23 @@ fn build_enrichment(devices_json: &str, architecture_json: &str) -> PyResult<Str
     serde_json::to_string(&e).map_err(|e| QueryError::new_err(e.to_string()))
 }
 
+#[pyfunction]
+fn highlight_advisory_json(source: &str) -> Option<String> {
+    bigip_report::highlight_advisory_json(source)
+}
+
 /// The native BIG-IP query engine binding.
 #[pymodule]
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     tcl_catalogue::install().expect("the shipped surface set installs");
     m.add("__version__", f5q_query::VERSION)?;
+    m.add("__build_version__", bigip_report::engine_build_version())?;
     m.add("__package_version__", env!("CARGO_PKG_VERSION"))?;
     m.add("__git_hash__", bigip_report::GIT_HASH)?;
     m.add("__git_describe__", bigip_report::GIT_DESCRIBE)?;
     m.add("QueryError", m.py().get_type::<QueryError>())?;
     m.add_function(wrap_pyfunction!(query, m)?)?;
+    m.add_function(wrap_pyfunction!(report_queries, m)?)?;
     m.add_function(wrap_pyfunction!(load_paths, m)?)?;
     m.add_function(wrap_pyfunction!(ucs_to_scf, m)?)?;
     m.add_function(wrap_pyfunction!(sys_file_ssl_certs, m)?)?;
@@ -698,12 +747,14 @@ fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(sys_file_ssl_keys, m)?)?;
     m.add_function(wrap_pyfunction!(decrypt_secrets, m)?)?;
     m.add_function(wrap_pyfunction!(list_secrets, m)?)?;
+    m.add_function(wrap_pyfunction!(hide_secrets, m)?)?;
     m.add_function(wrap_pyfunction!(config_diagnostics, m)?)?;
     m.add_function(wrap_pyfunction!(vex_assessments, m)?)?;
     m.add_function(wrap_pyfunction!(report_diagnostics, m)?)?;
     m.add_function(wrap_pyfunction!(gtm_rules, m)?)?;
     m.add_function(wrap_pyfunction!(iapp_diagnostic_evidence, m)?)?;
     m.add_function(wrap_pyfunction!(highlight_tcl, m)?)?;
+    m.add_function(wrap_pyfunction!(highlight_advisory_json, m)?)?;
     m.add_function(wrap_pyfunction!(render_markdown, m)?)?;
     m.add_function(wrap_pyfunction!(order_events, m)?)?;
     m.add_function(wrap_pyfunction!(order_profiles, m)?)?;

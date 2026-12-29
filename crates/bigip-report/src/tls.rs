@@ -5,9 +5,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use bigip_conf::parser::parse_bigip_conf;
 use bigip_conf::tls::import_bigip_tls;
 use bigip_conf::validator::{ProfileDefaultState, collect_profile_default_evidence};
+use bigip_conf_tree::parser::parse_bigip_conf;
 use serde_json::{Map, Value as J};
 use tcl_bigip_schema::profile_defaults::BigipVersion;
 use tcl_sslictcl::{

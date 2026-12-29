@@ -19,7 +19,7 @@ use base64::Engine as _;
 use minijinja::{AutoEscape, Environment, value::Serde};
 use serde_json::{Map, Value as J, json};
 
-use crate::query::{ReportError, Source};
+use crate::query::{Estate, ReportError, Source};
 
 // The single shared report template both generators render (`report.html.j2`).
 const REPORT_TEMPLATE: &str = include_str!("../../../templates/report.html.j2");
@@ -110,6 +110,9 @@ pub struct RenderOptions {
     /// Optional report logo as an inlined `data:` URI, shown in the report
     /// header. Empty = the f5-query mark, inlined as `<svg>`.
     pub logo: String,
+    /// Put the values of the secrets in the report, which then says so at the
+    /// top. Off, each value is `<REDACTED>`.
+    pub show_secrets: bool,
 }
 
 impl Default for RenderOptions {
@@ -125,6 +128,7 @@ impl Default for RenderOptions {
             copyright: String::new(),
             front_matter: String::new(),
             logo: String::new(),
+            show_secrets: false,
         }
     }
 }
@@ -264,13 +268,16 @@ pub fn build_report_with_vex(
     opts: &RenderOptions,
     vex_options: crate::VexOptions<'_>,
 ) -> Result<String, ReportError> {
-    let model = crate::collect_model_with_vex(
-        sources,
-        &opts.title,
-        &opts.cert_pems,
-        &opts.files,
-        opts.architecture.as_deref(),
-        vex_options,
-    );
+    build_estate_report(sources, &Estate::default(), opts, vex_options)
+}
+
+/// [`build_report_with_vex`] for sources that can be devices of an estate.
+pub fn build_estate_report(
+    sources: &[Source],
+    estate: &Estate,
+    opts: &RenderOptions,
+    vex_options: crate::VexOptions<'_>,
+) -> Result<String, ReportError> {
+    let model = crate::collect_estate_model(sources, estate, opts, vex_options);
     render_report(model, opts)
 }

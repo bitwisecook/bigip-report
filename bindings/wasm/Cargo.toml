@@ -43,12 +43,17 @@ crate-type = ["cdylib"]
 
 [dependencies]
 bigip-report = { path = "../../crates/bigip-report" }
+bigip-adaptor = { path = "../../.deps/bigip-control-rs/crates/adaptor", default-features = false }
+bigip-driver-rest = { path = "../../.deps/bigip-control-rs/crates/drivers/rest" }
+bigip-transport = { path = "../../.deps/bigip-control-rs/crates/transports/core" }
+f5q-query = { path = "../../.deps/f5q-rs/crates/f5q-query", default-features = false }
 bigip-archive = { path = "../../.deps/bigip-archive-rs/crates/bigip-archive" }
 # Parse the SCF for `sys file ssl-cert` cache-paths so the matching PEM can be
 # pulled out of the UCS filestore for the certs tab.
 bigip-conf = { path = "../../.deps/bigip-conf-rs/crates/bigip-conf" }
 tcl-catalogue = { git = "https://github.com/bitwisecook/tcl-lsp", rev = "ab37e1e750865d6677f4171ae97452ee3e84d38c" }
 wasm-bindgen = "=0.2.130"
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [profile.release]

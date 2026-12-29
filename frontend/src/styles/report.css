@@ -646,6 +646,9 @@ html,body{max-width:100%}
 .arch-editor-actions button:hover{border-color:var(--accent);color:var(--accent)}
 .arch-editor-status{color:var(--muted);font-size:12px}
 .arch-editor-guide{margin:0 16px 14px}
+.arch-preview{padding:0 16px 14px}
+.arch-preview caption{text-align:start;color:var(--ink);font-weight:600;padding:12px 0 6px}
+.arch-editor-actions button:disabled{opacity:.55;cursor:not-allowed}
 .arch-editor-guide>summary{cursor:pointer;color:var(--muted);font-size:12px}
 .arch-editor-guide pre{margin:8px 0 0;padding:10px 12px;background:var(--bg);border:1px solid var(--line);
   border-radius:8px;font-size:11px;line-height:1.5;overflow:auto;white-space:pre-wrap;color:var(--ink)}

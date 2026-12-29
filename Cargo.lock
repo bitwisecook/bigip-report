@@ -9,6 +9,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "aead"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1973cfbc1a2daf9cf550e74e1f088c28e7f7d8c1e1418fb6c9dc5184b7e84c99"
+dependencies = [
+ "crypto-common",
+ "inout",
+]
+
+[[package]]
 name = "aes"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -17,6 +27,22 @@ dependencies = [
  "cipher",
  "cpubits",
  "cpufeatures",
+ "zeroize",
+]
+
+[[package]]
+name = "aes-gcm"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f2b8006a0c83f52b62ba44a97b58bf76fe2f70a329e588f67f89691d93d498f"
+dependencies = [
+ "aead",
+ "aes",
+ "cipher",
+ "ctr",
+ "ctutils",
+ "ghash",
+ "zeroize",
 ]
 
 [[package]]
@@ -29,10 +55,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "archery"
-version = "1.2.3"
+name = "argon2"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33ca55ee147b1926dbea904f50fe4902494e97bc742205abbbf10c709e43815f"
+checksum = "134c52ddac6d63c576bef8168db10c83c49c26444ecbc68060fef078925a901c"
+dependencies = [
+ "base64ct",
+ "blake2",
+ "cpufeatures",
+ "password-hash",
+]
 
 [[package]]
 name = "arrayvec"
@@ -52,7 +84,7 @@ dependencies = [
  "nom 7.1.3",
  "num-traits",
  "rusticata-macros 4.1.0",
- "thiserror",
+ "thiserror 2.0.21",
  "time",
 ]
 
@@ -86,6 +118,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "aws-lc-rs"
+version = "1.20.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2dbbdc8722ddc7f6da71858a981715a41419aec33c97fee383567cece1b67ba8"
+dependencies = [
+ "aws-lc-sys",
+ "zeroize",
+]
+
+[[package]]
+name = "aws-lc-sys"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82ec955e13eec806cd038e664fd67b891ed5df90d973b525ce6b61464f0e2563"
+dependencies = [
+ "cc",
+ "cmake",
+ "dunce",
+ "pkg-config",
+]
+
+[[package]]
 name = "base16ct"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -110,11 +164,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
+name = "bcrypt-pbkdf"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "144e573728da132683b9488acd528274c790e07fc06ff81ee29f9d8f8b1041e0"
+dependencies = [
+ "blowfish",
+ "pbkdf2",
+ "sha2",
+]
+
+[[package]]
 name = "bigip-adaptor"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "bigip-application",
+ "bigip-archive",
  "bigip-call",
  "bigip-catalogue",
  "bigip-conf-tree",
@@ -130,6 +196,7 @@ dependencies = [
  "bigip-secrets",
  "bigip-transport",
  "bigip-transport-shell-over-rest",
+ "bigip-transport-ssh",
  "form_urlencoded",
  "getrandom 0.4.4",
  "hex",
@@ -139,7 +206,7 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2",
- "thiserror",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -152,7 +219,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
- "thiserror",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -162,9 +229,15 @@ dependencies = [
  "flate2",
  "glomar",
  "glomar-pgp",
+ "p256",
+ "p384",
+ "p521",
+ "pkcs1",
+ "pkcs8",
+ "sec1",
  "sha2",
  "tar",
- "thiserror",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -173,7 +246,7 @@ version = "0.1.1"
 dependencies = [
  "bigip-archive",
  "percent-encoding",
- "thiserror",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -182,7 +255,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "thiserror",
+ "thiserror 2.0.21",
  "toml",
  "zeroize",
 ]
@@ -203,6 +276,7 @@ dependencies = [
 name = "bigip-conf"
 version = "0.1.0"
 dependencies = [
+ "bigip-archive-input",
  "bigip-conf-tree",
  "bigip-object",
  "cyclonedx-bom",
@@ -216,7 +290,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "tcl-bigip-schema",
  "tcl-core-types",
  "tcl-dialect",
  "tcl-irules",
@@ -224,7 +297,7 @@ dependencies = [
  "tcl-registry",
  "tcl-sslictcl",
  "tcl-syntax",
- "thiserror",
+ "thiserror 2.0.21",
  "tls-parser",
  "toml",
  "uuid",
@@ -238,18 +311,42 @@ dependencies = [
  "bigip-object",
  "serde",
  "serde_json",
- "tcl-bigip-schema",
  "tcl-core-types",
  "tcl-dialect",
- "tcl-dialect-tcl",
  "tcl-irules",
  "tcl-lexer",
- "tcl-lib-iapps",
- "tcl-lib-irules",
- "tcl-lib-tmsh",
  "tcl-registry",
- "tcl-syntax",
- "thiserror",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "bigip-control"
+version = "0.1.0"
+dependencies = [
+ "bigip-adaptor",
+ "bigip-application",
+ "bigip-call",
+ "bigip-driver-archive",
+ "bigip-driver-rest",
+ "bigip-driver-tmctl",
+ "bigip-driver-tmsh",
+ "bigip-driver-tmstat",
+ "bigip-driver-tmui",
+ "bigip-execution",
+ "bigip-journal",
+ "bigip-object",
+ "bigip-orchestrator",
+ "bigip-planner",
+ "bigip-profiler",
+ "bigip-secrets",
+ "bigip-transport",
+ "bigip-transport-asm-shell",
+ "bigip-transport-file",
+ "bigip-transport-https",
+ "bigip-transport-shell-over-rest",
+ "bigip-transport-ssh",
+ "http",
+ "serde_json",
 ]
 
 [[package]]
@@ -276,7 +373,7 @@ dependencies = [
  "percent-encoding",
  "serde",
  "serde_json",
- "thiserror",
+ "thiserror 2.0.21",
  "zeroize",
 ]
 
@@ -300,7 +397,7 @@ dependencies = [
  "bigip-transport",
  "serde",
  "strip-ansi-escapes",
- "thiserror",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -324,12 +421,51 @@ dependencies = [
 ]
 
 [[package]]
+name = "bigip-estate"
+version = "0.1.0"
+dependencies = [
+ "bigip-object",
+ "ipnet",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "bigip-execution"
+version = "0.1.0"
+dependencies = [
+ "bigip-adaptor",
+ "bigip-call",
+ "bigip-object",
+ "bigip-planner",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "bigip-f5mku"
 version = "0.1.0"
 dependencies = [
  "aes",
  "base64 0.23.1",
  "ecb",
+]
+
+[[package]]
+name = "bigip-journal"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "redb",
+ "ring",
+ "rustix",
+ "sha2",
+ "thiserror 2.0.21",
+ "zeroize",
 ]
 
 [[package]]
@@ -343,10 +479,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "bigip-orchestrator"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "bigip-adaptor",
+ "bigip-call",
+ "bigip-conf-tree",
+ "bigip-estate",
+ "bigip-journal",
+ "bigip-object",
+ "bigip-planner",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "bigip-planner"
 version = "0.1.0"
 dependencies = [
  "bigip-call",
+ "bigip-conf-tree",
  "bigip-object",
  "serde",
  "serde_json",
@@ -361,8 +516,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "tcl-lowering",
- "thiserror",
+ "tcl-compiler",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -373,8 +528,12 @@ dependencies = [
  "bigip-archive",
  "bigip-archive-input",
  "bigip-conf",
+ "bigip-conf-tree",
+ "bigip-estate",
  "bigip-f5mku",
+ "f5q-fixture",
  "f5q-query",
+ "f5q-source",
  "ipnet",
  "jiff",
  "js-sys",
@@ -386,17 +545,14 @@ dependencies = [
  "serde_json",
  "sha-crypt",
  "subtle",
- "tcl-bigip-schema",
- "tcl-binding",
- "tcl-catalogue",
+ "syntect",
+ "tcl-compiler",
  "tcl-diagram",
  "tcl-dialect",
- "tcl-ide-diagnostics",
- "tcl-irules",
  "tcl-lexer",
+ "tcl-lsp-core",
  "tcl-registry",
  "tcl-sslictcl",
- "tcl-unit",
 ]
 
 [[package]]
@@ -404,7 +560,7 @@ name = "bigip-secrets"
 version = "0.1.0"
 dependencies = [
  "bigip-call",
- "thiserror",
+ "thiserror 2.0.21",
  "zeroize",
 ]
 
@@ -414,6 +570,35 @@ version = "0.1.0"
 dependencies = [
  "bigip-call",
  "http",
+]
+
+[[package]]
+name = "bigip-transport-asm-shell"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "bigip-call",
+ "bigip-transport",
+ "serde_json",
+]
+
+[[package]]
+name = "bigip-transport-file"
+version = "0.1.0"
+dependencies = [
+ "bigip-call",
+ "bigip-transport",
+]
+
+[[package]]
+name = "bigip-transport-https"
+version = "0.1.0"
+dependencies = [
+ "bigip-call",
+ "bigip-transport",
+ "rustls",
+ "thiserror 2.0.21",
+ "ureq",
 ]
 
 [[package]]
@@ -427,10 +612,61 @@ dependencies = [
 ]
 
 [[package]]
+name = "bigip-transport-ssh"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "bigip-call",
+ "bigip-transport",
+ "http",
+ "russh",
+ "russh-sftp",
+ "serde",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "bincode"
+version = "1.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f45e9417d87227c7a56d22e471c6206462cba514c7590c09aff4cf6d1ddcad"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "bit-set"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "08807e080ed7f9d5433fa9b275196cfc35414f66a0c79d864dc51a0d825231a3"
+dependencies = [
+ "bit-vec",
+]
+
+[[package]]
+name = "bit-vec"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
+name = "blake2"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b5d4d889834ee8ecfc0f8426ad30faf7cdcb10f741a8e6d7224d95325479f6f"
+dependencies = [
+ "digest",
+]
 
 [[package]]
 name = "block-buffer"
@@ -452,6 +688,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "blowfish"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "62ce3946557b35e71d1bbe07ec385073ce9eda05043f95de134eb578fcf1a298"
+dependencies = [
+ "byteorder",
+ "cipher",
+]
+
+[[package]]
 name = "borrow-or-share"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -464,16 +710,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
-name = "bytecount"
-version = "0.6.9"
+name = "byteorder"
+version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "175812e0be2bccb6abe50bb8d566126198344f707e304f45c648fd8f2cc0365e"
-
-[[package]]
-name = "bytemuck"
-version = "1.25.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797"
+checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "bytes"
@@ -491,12 +731,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "cbc"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce2dc9ee5f88d11e0beb842c88b33c8a5cf0d1329c4b19494af42b07dbfe8896"
+dependencies = [
+ "cipher",
+]
+
+[[package]]
 name = "cc"
 version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "53b4e5299ae8fd0d9e848f3efafd5b4feed729b8c731df9d62375cb1efdc3f4e"
 dependencies = [
  "find-msvc-tools",
+ "jobserver",
+ "libc",
  "shlex",
 ]
 
@@ -507,13 +758,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "cfg_aliases"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
+
+[[package]]
+name = "chacha20"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
+dependencies = [
+ "cfg-if",
+ "cipher",
+ "cpufeatures",
+ "rand_core 0.10.1",
+ "zeroize",
+]
+
+[[package]]
 name = "cipher"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c"
 dependencies = [
+ "block-buffer",
  "crypto-common",
  "inout",
+ "zeroize",
 ]
 
 [[package]]
@@ -523,10 +795,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b0fc239e0f6cb375d2402d48afb92f76f5404fd1df208a41930ec81eda078bea"
 
 [[package]]
+name = "cmake"
+version = "0.1.58"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
+
+[[package]]
+name = "cobs"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0fa961b519f0b462e3a3b4a34b64d119eeaca1d59af726fe450bbba07a9fc0a1"
+dependencies = [
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "const-oid"
@@ -582,6 +872,12 @@ checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
 dependencies = [
  "cfg-if",
 ]
+
+[[package]]
+name = "crossbeam-utils"
+version = "0.8.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
 name = "crypto-bigint"
@@ -666,6 +962,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ctr"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "baaca1c4b237092596f64d571e9db6ce4109c4ef9742e27590f1709594461f21"
+dependencies = [
+ "cipher",
+]
+
+[[package]]
 name = "ctutils"
 version = "0.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -673,6 +978,34 @@ checksum = "46e5308b8efe0682b61acf9a49226e64aadfad52dfe9d6e21566550b0bc3ae13"
 dependencies = [
  "cmov",
  "subtle",
+]
+
+[[package]]
+name = "curve25519-dalek"
+version = "5.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
+dependencies = [
+ "cfg-if",
+ "cpufeatures",
+ "curve25519-dalek-derive",
+ "digest",
+ "fiat-crypto",
+ "rand_core 0.10.1",
+ "rustc_version",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "curve25519-dalek-derive"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f46882e17999c6cc590af592290432be3bce0428cb0d5f8b6715e4dc7b383eb3"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -693,7 +1026,7 @@ dependencies = [
  "serde_json",
  "spdx",
  "strum",
- "thiserror",
+ "thiserror 2.0.21",
  "time",
  "uuid",
  "xml-rs",
@@ -711,6 +1044,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "dashmap"
+version = "6.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e6361d5c062261c78a176addb82d4c821ae42bed6089de0e12603cd25de2059c"
+dependencies = [
+ "cfg-if",
+ "crossbeam-utils",
+ "hashbrown 0.14.5",
+ "lock_api",
+ "once_cell",
+ "parking_lot_core",
+]
+
+[[package]]
 name = "data-encoding"
 version = "2.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -723,6 +1070,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c28367bfc1f47e551dd06b4496f87df636e9601ed121d5ba1181c7501c71d47"
 dependencies = [
  "crc-turbo-rs",
+]
+
+[[package]]
+name = "delegate"
+version = "0.13.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "780eb241654bf097afb00fc5f054a09b687dad862e485fdcf8399bb056565370"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -778,6 +1136,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "des"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "916a94e407b54f9034d71dd748234cd1e516ced6284009906ae246f177eafe5a"
+dependencies = [
+ "cipher",
+]
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -817,6 +1184,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "dunce"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
+
+[[package]]
 name = "ecb"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -841,6 +1214,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "ed25519"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29fcf32e6c73d1079f83ab4d782de2d81620346a5f38c6237a86a22f8368980a"
+dependencies = [
+ "pkcs8",
+ "signature",
+]
+
+[[package]]
+name = "ed25519-dalek"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
+dependencies = [
+ "curve25519-dalek",
+ "ed25519",
+ "rand_core 0.10.1",
+ "serde",
+ "sha2",
+ "signature",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
 name = "ego-tree"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -858,6 +1257,7 @@ dependencies = [
  "digest",
  "ff",
  "group",
+ "hkdf",
  "hybrid-array",
  "pem-rfc7468",
  "pkcs8",
@@ -868,10 +1268,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "embedded-io"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ef1a6892d9eef45c8fa6b9e0086428a2cca8491aca8f787c534a3d6d0bcb3ced"
+
+[[package]]
+name = "embedded-io"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
+
+[[package]]
+name = "enum_dispatch"
+version = "0.3.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa18ce2bc66555b3218614519ac839ddb759a7d6720732f979ef8d13be147ecd"
+dependencies = [
+ "once_cell",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+
+[[package]]
+name = "erased-discriminant"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1a6df962265a53221f29081896c412ef325c17fa7d638cd9578febe53d3c82c"
+dependencies = [
+ "typeid",
+]
 
 [[package]]
 name = "errno"
@@ -885,11 +1318,25 @@ dependencies = [
 
 [[package]]
 name = "etherparse"
-version = "0.21.1"
+version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c78ea1640fbca18d7d2c7459be6db63705ca8cce8a18be4045f4ad7a1e7c4311"
+checksum = "26244ada7c3f66bddb519091de2284702c65b0d7c847e52e56d36bdc272014ed"
 dependencies = [
  "arrayvec",
+]
+
+[[package]]
+name = "f5q-fixture"
+version = "2.2.8"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "russh",
+ "russh-sftp",
+ "rustls",
+ "serde_json",
+ "tar",
+ "tokio",
 ]
 
 [[package]]
@@ -902,6 +1349,7 @@ dependencies = [
  "bigip-call",
  "bigip-conf",
  "bigip-conf-tree",
+ "bigip-estate",
  "bigip-object",
  "csv",
  "indexmap",
@@ -911,12 +1359,39 @@ dependencies = [
  "regex",
  "serde_json",
  "sha2",
- "tcl-bigip-schema",
  "tcl-core-types",
  "tcl-lexer",
  "tcl-registry",
  "tcl-syntax",
  "x509-parser",
+]
+
+[[package]]
+name = "f5q-source"
+version = "2.2.8"
+dependencies = [
+ "bigip-adaptor",
+ "bigip-archive",
+ "bigip-conf",
+ "bigip-conf-tree",
+ "bigip-control",
+ "bigip-object",
+ "f5q-query",
+ "rpassword",
+ "serde",
+ "serde_json",
+ "tcl-registry",
+]
+
+[[package]]
+name = "fancy-regex"
+version = "0.16.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "998b056554fbe42e03ae0e152895cd1a7e1002aec800fdc6635d20270260c46f"
+dependencies = [
+ "bit-set",
+ "regex-automata",
+ "regex-syntax",
 ]
 
 [[package]]
@@ -980,6 +1455,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "fnv"
+version = "1.0.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -995,10 +1476,69 @@ dependencies = [
 ]
 
 [[package]]
+name = "futures"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
+dependencies = [
+ "futures-channel",
+ "futures-core",
+ "futures-executor",
+ "futures-io",
+ "futures-sink",
+ "futures-task",
+ "futures-util",
+]
+
+[[package]]
+name = "futures-channel"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
+dependencies = [
+ "futures-core",
+ "futures-sink",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
+
+[[package]]
+name = "futures-executor"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432"
+dependencies = [
+ "futures-core",
+ "futures-task",
+ "futures-util",
+]
+
+[[package]]
+name = "futures-io"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed"
+
+[[package]]
+name = "futures-macro"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "futures-sink"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d"
 
 [[package]]
 name = "futures-task"
@@ -1012,8 +1552,13 @@ version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
+ "futures-channel",
  "futures-core",
+ "futures-io",
+ "futures-macro",
+ "futures-sink",
  "futures-task",
+ "memchr",
  "pin-project-lite",
  "slab",
 ]
@@ -1046,6 +1591,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ghash"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
+dependencies = [
+ "polyval",
+ "zeroize",
+]
+
+[[package]]
 name = "glomar"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1070,6 +1625,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "gloo-timers"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a4460540da666acdb5722b2a62ac47d18f627fcfc0c728d04dc7226b3f6d40a7"
+dependencies = [
+ "futures-channel",
+ "futures-core",
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "group"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1079,6 +1646,12 @@ dependencies = [
  "rand_core 0.10.1",
  "subtle",
 ]
+
+[[package]]
+name = "hashbrown"
+version = "0.14.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5274423e17b7c9fc20b6e7e208532f9b19825d82dfd615708b70edd83df41f1"
 
 [[package]]
 name = "hashbrown"
@@ -1097,6 +1670,21 @@ name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
+
+[[package]]
+name = "hex-literal"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e712f64ec3850b98572bffac52e2c6f282b29fe6c5fa6d42334b30be438d95c1"
+
+[[package]]
+name = "hkdf"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4aaa26c720c68b866f2c96ef5c1264b3e6f473fe5d4ce61cd44bbe913e553018"
+dependencies = [
+ "hmac",
+]
 
 [[package]]
 name = "hmac"
@@ -1146,31 +1734,11 @@ version = "0.4.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17"
 dependencies = [
+ "ctutils",
  "subtle",
  "typenum",
  "zeroize",
 ]
-
-[[package]]
-name = "imbl"
-version = "7.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f57620c9602ad7ade7ff5ab28d93b44d1de60fa7950e5f361ddeb2993af109e"
-dependencies = [
- "archery",
- "equivalent",
- "imbl-sized-chunks",
- "rand_core 0.9.5",
- "rand_xoshiro",
- "version_check",
- "wide",
-]
-
-[[package]]
-name = "imbl-sized-chunks"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a0813be332553f857953298749fa19549e8b61b80589757c29b4e2a804fa9c6"
 
 [[package]]
 name = "indexmap"
@@ -1179,7 +1747,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
- "hashbrown",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
@@ -1197,6 +1765,9 @@ name = "ipnet"
 version = "2.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "itoa"
@@ -1219,7 +1790,7 @@ dependencies = [
  "portable-atomic-util",
  "serde_core",
  "wasm-bindgen",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -1259,6 +1830,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jobserver"
+version = "0.1.36"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a1cd2b3c7d559deea925c21c9ec750b70fccb124d77d9d66bdaad54796a61be2"
+dependencies = [
+ "getrandom 0.4.4",
+ "libc",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1267,6 +1848,26 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "keccak"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d8f198d1db720e4940b5a493201d199d9f24f568f8f746bd13706243a2f71598"
+dependencies = [
+ "cfg-if",
+ "cpufeatures",
+]
+
+[[package]]
+name = "kem"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "01737161ba802849cfd486b5bd209d38ba4943494c249a8126005170c7621edd"
+dependencies = [
+ "crypto-common",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -1307,6 +1908,12 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "lz4_flex"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f56455fff36934a9500d69062aec1c77037179b6f0669e4d5d6b72b84722d6a3"
 
 [[package]]
 name = "markup5ever"
@@ -1385,10 +1992,77 @@ dependencies = [
 ]
 
 [[package]]
+name = "mio"
+version = "1.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b"
+dependencies = [
+ "libc",
+ "wasi",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "ml-dsa"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38e28827319205698f363692c269e81a627ed8a4817b0e2e94e26a062c39614f"
+dependencies = [
+ "crypto-common",
+ "ctutils",
+ "hybrid-array",
+ "module-lattice",
+ "pkcs8",
+ "shake",
+ "signature",
+ "zeroize",
+]
+
+[[package]]
+name = "ml-kem"
+version = "0.3.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "db23cb70644d33429056b818d723b97a1c4f830086d8240a6650c6e87331f7f1"
+dependencies = [
+ "hybrid-array",
+ "kem",
+ "module-lattice",
+ "pkcs8",
+ "rand_core 0.10.1",
+ "sha3",
+ "shake",
+ "zeroize",
+]
+
+[[package]]
+name = "module-lattice"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c396ab437b035a3a853cb605424c527a62400ce0388cdd6391c2167b3e1e54b4"
+dependencies = [
+ "ctutils",
+ "hybrid-array",
+ "num-traits",
+ "zeroize",
+]
+
+[[package]]
 name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
+
+[[package]]
+name = "nix"
+version = "0.31.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2bc81ce8148d3b4f3274da811f11cdd824ae661ee4ef732cdb229825cf5be7f7"
+dependencies = [
+ "bitflags",
+ "cfg-if",
+ "cfg_aliases",
+ "libc",
+]
 
 [[package]]
 name = "nom"
@@ -1449,6 +2123,8 @@ checksum = "93e7820bc0a80a0238e650327316f929ba18d5be054b647490a3a6a339f3e7c0"
 dependencies = [
  "num-integer",
  "num-traits",
+ "rand 0.10.5",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -1549,6 +2225,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "p521"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8e6634cd83c1e13e476d1ffefb06c9c070ec60c3f556cd6f5191fe495759dc08"
+dependencies = [
+ "base16ct",
+ "ecdsa",
+ "elliptic-curve",
+ "primefield",
+ "primeorder",
+ "sha2",
+]
+
+[[package]]
+name = "pageant"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e0bc922d9aa8cfcf598de27b3c6122cb2eeda9d6fe71527a22ebcb7f633540ff"
+dependencies = [
+ "base16ct",
+ "byteorder",
+ "bytes",
+ "delegate",
+ "futures",
+ "log",
+ "rand 0.10.5",
+ "sha2",
+ "thiserror 2.0.21",
+ "tokio",
+ "windows",
+ "windows-strings",
+]
+
+[[package]]
 name = "parking_lot"
 version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1568,7 +2278,7 @@ dependencies = [
  "libc",
  "redox_syscall",
  "smallvec",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -1576,6 +2286,19 @@ name = "password-hash"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aab41826031698d6ffcd9cff78ef56ef998e39dc7e5067cdfebe373842d4723b"
+dependencies = [
+ "phc",
+]
+
+[[package]]
+name = "pbkdf2"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
+dependencies = [
+ "digest",
+ "hmac",
+]
 
 [[package]]
 name = "pcap-parser"
@@ -1602,6 +2325,16 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "phc"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "44dc769b75f93afdddd8c7fa12d685292ddeff1e66f7f0f3a234cf1818afe892"
+dependencies = [
+ "base64ct",
+ "ctutils",
+]
 
 [[package]]
 name = "phf"
@@ -1650,7 +2383,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c80231409c20246a13fddb31776fb942c38553c51e871f8cbd687a4cfb5843d"
 dependencies = [
  "phf_shared 0.11.3",
- "rand",
+ "rand 0.8.8",
 ]
 
 [[package]]
@@ -1711,13 +2444,61 @@ dependencies = [
 ]
 
 [[package]]
+name = "pkcs5"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63d440a804ec8d6fafbb6b84471e013286658d373248927692ab3366686220ca"
+dependencies = [
+ "aes",
+ "aes-gcm",
+ "cbc",
+ "der",
+ "pbkdf2",
+ "rand_core 0.10.1",
+ "scrypt",
+ "sha2",
+ "spki",
+]
+
+[[package]]
 name = "pkcs8"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "451913da69c775a56034ea8d9003d27ee8948e12443eae7c038ba100a4f21cb7"
 dependencies = [
  "der",
+ "pkcs5",
+ "rand_core 0.10.1",
  "spki",
+]
+
+[[package]]
+name = "pkg-config"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "poly1305"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e2d0073b297041425c7c3df6eb4792d598a15323fe63346852b092eca02904c"
+dependencies = [
+ "cpufeatures",
+ "universal-hash",
+ "zeroize",
+]
+
+[[package]]
+name = "polyval"
+version = "0.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f0fa31d631f2b2cb2a544d0aa321ce847a94764d701ca2becc411138b93d49cd"
+dependencies = [
+ "cpubits",
+ "cpufeatures",
+ "universal-hash",
+ "zeroize",
 ]
 
 [[package]]
@@ -1733,6 +2514,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715"
 dependencies = [
  "portable-atomic",
+]
+
+[[package]]
+name = "postcard"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5431b3dcfdf6d1985c87d11f267a171c0dec0a8cd544c6727b747d36365f1fca"
+dependencies = [
+ "cobs",
+ "embedded-io 0.4.0",
+ "embedded-io 0.6.1",
+ "serde",
 ]
 
 [[package]]
@@ -1818,7 +2611,7 @@ checksum = "60ebe4262ae91ddd28c8721111a0a6e9e58860e211fc92116c4bb85c98fd96ad"
 dependencies = [
  "hex",
  "percent-encoding",
- "thiserror",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1846,16 +2639,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "rand"
+version = "0.10.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
+dependencies = [
+ "chacha20",
+ "getrandom 0.4.4",
+ "rand_core 0.10.1",
+]
+
+[[package]]
 name = "rand_core"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c"
-
-[[package]]
-name = "rand_core"
-version = "0.9.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "76afc826de14238e6e8c374ddcc1fa19e374fd8dd986b0d2af0d02377261d83c"
 
 [[package]]
 name = "rand_core"
@@ -1864,12 +2662,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
-name = "rand_xoshiro"
-version = "0.7.0"
+name = "redb"
+version = "5.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f703f4665700daf5512dcca5f43afa6af89f09db47fb56be587f80636bda2d41"
+checksum = "ef6032b210f6fbd634cb44e40f960d25b7b48f93f7e6a7d4b4e30692f5c7717c"
 dependencies = [
- "rand_core 0.9.5",
+ "libc",
 ]
 
 [[package]]
@@ -1955,6 +2753,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rpassword"
+version = "7.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fa2c5d9304b618df61ff17f3d3485c6e1854a3d94902a49abbb8d43dfbe0464"
+dependencies = [
+ "libc",
+ "rtoolbox",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "rsa"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1973,6 +2782,130 @@ dependencies = [
  "signature",
  "spki",
  "zeroize",
+]
+
+[[package]]
+name = "rtoolbox"
+version = "0.0.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7166875aabc88ac462caab8975ae8ff94c01b918f155865ff1f86a654333a7b3"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "russh"
+version = "0.66.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "25af06e8bdcf60aef54e1aae1f26aa586eabdd7692c5167e15f7d5906c9963ec"
+dependencies = [
+ "aes",
+ "aws-lc-rs",
+ "bitflags",
+ "block-padding",
+ "byteorder",
+ "bytes",
+ "cbc",
+ "cipher",
+ "crypto-bigint",
+ "ctr",
+ "curve25519-dalek",
+ "data-encoding",
+ "delegate",
+ "der",
+ "digest",
+ "ecdsa",
+ "ed25519-dalek",
+ "elliptic-curve",
+ "enum_dispatch",
+ "flate2",
+ "futures",
+ "getrandom 0.4.4",
+ "ghash",
+ "hex-literal",
+ "hmac",
+ "inout",
+ "keccak",
+ "log",
+ "md5",
+ "ml-kem",
+ "module-lattice",
+ "num-bigint 0.5.1",
+ "p256",
+ "p384",
+ "p521",
+ "pageant",
+ "pbkdf2",
+ "pkcs1",
+ "pkcs5",
+ "pkcs8",
+ "polyval",
+ "rand 0.10.5",
+ "rand_core 0.10.1",
+ "rsa",
+ "russh-cryptovec",
+ "russh-util",
+ "salsa20",
+ "scrypt",
+ "sec1",
+ "sha1",
+ "sha2",
+ "sha3",
+ "signature",
+ "spki",
+ "ssh-encoding",
+ "ssh-key",
+ "subtle",
+ "thiserror 2.0.21",
+ "tokio",
+ "typenum",
+ "universal-hash",
+ "zeroize",
+]
+
+[[package]]
+name = "russh-cryptovec"
+version = "0.66.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d5f36f9894959e0e6a49b09c20acbb77edcf651d34640925c934bd21ff1b13d6"
+dependencies = [
+ "log",
+ "nix",
+ "ssh-encoding",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "russh-sftp"
+version = "4.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b8067d56cde438de09db20be974be92118b85d671c7f50ea3b37cf9011760f0"
+dependencies = [
+ "bitflags",
+ "bytes",
+ "dashmap",
+ "gloo-timers",
+ "jiff",
+ "log",
+ "serde",
+ "serde_bytes",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "russh-util"
+version = "0.66.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "39f57502a1b07a682f5591d8b3d89cccbd88c7d0984cc777d5f12295cad55603"
+dependencies = [
+ "tokio",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-time",
 ]
 
 [[package]]
@@ -2022,6 +2955,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustls"
+version = "0.23.49"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
+dependencies = [
+ "aws-lc-rs",
+ "log",
+ "once_cell",
+ "rustls-pki-types",
+ "rustls-webpki",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "rustls-pki-types"
+version = "1.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "102f35f7de7b06d8c61f1cff6592f5253e0dea431c74867aad5dfd70f44663fb"
+dependencies = [
+ "zeroize",
+]
+
+[[package]]
+name = "rustls-webpki"
+version = "0.103.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5"
+dependencies = [
+ "aws-lc-rs",
+ "ring",
+ "rustls-pki-types",
+ "untrusted",
+]
+
+[[package]]
 name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2034,12 +3003,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
-name = "safe_arch"
-version = "0.7.4"
+name = "salsa20"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "96b02de82ddbe1b636e6170c21be622223aea188ef2e139be0a5b219ec215323"
+checksum = "2f874456e72520ff1375a06c588eaf074b0f01f9e9e1aada45bd9b7954a6e42c"
 dependencies = [
- "bytemuck",
+ "cfg-if",
+ "cipher",
+]
+
+[[package]]
+name = "same-file"
+version = "1.0.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
+dependencies = [
+ "winapi-util",
 ]
 
 [[package]]
@@ -2059,6 +3038,18 @@ dependencies = [
  "html5ever",
  "precomputed-hash",
  "selectors",
+]
+
+[[package]]
+name = "scrypt"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d87af57419b594aa23fa95f09f0e06d80d84ba01c26148c43844cad6ff4485f0"
+dependencies = [
+ "cfg-if",
+ "pbkdf2",
+ "salsa20",
+ "sha2",
 ]
 
 [[package]]
@@ -2106,6 +3097,30 @@ checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
+]
+
+[[package]]
+name = "serde-reflection"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1b5da1e701056e29fcd3508529fda5cc3df8b5299d56a89dee0deb048e733b9a"
+dependencies = [
+ "erased-discriminant",
+ "once_cell",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+ "typeid",
+]
+
+[[package]]
+name = "serde_bytes"
+version = "0.11.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5d440709e79d88e51ac01c4b72fc6cb7314017bb7da9eeff678aa94c10e3ea8"
+dependencies = [
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -2220,6 +3235,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha3"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc9bad02c26382724b2d2692c6f179285e4b54eeecd7968f52a50059c3c11759"
+dependencies = [
+ "digest",
+ "keccak",
+ "sponge-cursor",
+]
+
+[[package]]
+name = "shake"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09057cb2149ad4cbd2da1e26b351f9a4c354219421229c69c3063e6f61947c4a"
+dependencies = [
+ "digest",
+ "keccak",
+ "sponge-cursor",
+]
+
+[[package]]
 name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2260,6 +3297,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
+name = "socket2"
+version = "0.6.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "spdx"
 version = "0.13.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2276,6 +3323,88 @@ checksum = "7ef958a98b9d5da290cfc78946e9f3e61e1e62a18db0d92cac0b83cc161491a9"
 dependencies = [
  "base64ct",
  "der",
+]
+
+[[package]]
+name = "sponge-cursor"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
+dependencies = [
+ "zeroize",
+]
+
+[[package]]
+name = "ssh-cipher"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42f7ada35b05fb4161cf275217828f28a54a3969e6b9abcac53a7d2c3c2a3e19"
+dependencies = [
+ "aead",
+ "aes",
+ "aes-gcm",
+ "chacha20",
+ "cipher",
+ "ctutils",
+ "des",
+ "poly1305",
+ "ssh-encoding",
+ "zeroize",
+]
+
+[[package]]
+name = "ssh-derive"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1f3ee6c86c2c0ca12fb0d6e0ab534b17fb477ea4a9c80444b5c029f801b925fe"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "ssh-encoding"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fb8f66132fd504638c9d9ac637c076e8bf1f2a7f08b5a4391e420cf032f607b0"
+dependencies = [
+ "base64ct",
+ "bytes",
+ "crypto-bigint",
+ "ctutils",
+ "digest",
+ "pem-rfc7468",
+ "ssh-derive",
+ "zeroize",
+]
+
+[[package]]
+name = "ssh-key"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4d3568b7d177c15e3bfe93292648d8178e02069367a4a59721a921e98b993260"
+dependencies = [
+ "argon2",
+ "bcrypt-pbkdf",
+ "ctutils",
+ "curve25519-dalek",
+ "ed25519-dalek",
+ "hex",
+ "hmac",
+ "ml-dsa",
+ "p256",
+ "p384",
+ "p521",
+ "rand_core 0.10.1",
+ "rsa",
+ "sec1",
+ "sha1",
+ "sha2",
+ "signature",
+ "ssh-cipher",
+ "ssh-encoding",
+ "zeroize",
 ]
 
 [[package]]
@@ -2316,12 +3445,6 @@ checksum = "2a8f8038e7e7969abb3f1b7c2a811225e9296da208539e0f79c5251d6cac0025"
 dependencies = [
  "vte",
 ]
-
-[[package]]
-name = "strsim"
-version = "0.11.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "strum"
@@ -2395,6 +3518,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "syntect"
+version = "5.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "656b45c05d95a5704399aeef6bd0ddec7b2b3531b7c9e900abbf7c4d2190c925"
+dependencies = [
+ "bincode",
+ "fancy-regex",
+ "flate2",
+ "fnv",
+ "once_cell",
+ "regex-syntax",
+ "serde",
+ "serde_derive",
+ "thiserror 2.0.21",
+ "walkdir",
+]
+
+[[package]]
 name = "tar"
 version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2406,2584 +3547,220 @@ dependencies = [
 ]
 
 [[package]]
-name = "tcl-analysis"
+name = "tcl-bigip"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
- "bitflags",
- "rustc-hash",
- "tcl-binding",
- "tcl-cmd-core",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-expr",
- "tcl-ir",
- "tcl-lexer",
- "tcl-lowering",
- "tcl-model",
- "tcl-names",
- "tcl-native-model",
- "tcl-registry",
- "tcl-runtime-api",
- "tcl-source",
- "tcl-syntax",
- "tcl-values",
-]
-
-[[package]]
-name = "tcl-bigip-schema"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
+ "fluent-uri",
+ "indexmap",
+ "ipnet",
+ "regex",
+ "serde",
  "serde_json",
- "tcl-dialect",
-]
-
-[[package]]
-name = "tcl-binding"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "bitflags",
- "imbl",
- "num-bigint 0.5.1",
- "num-integer",
- "num-traits",
- "rustc-hash",
- "tcl-cmd-core",
+ "sha2",
  "tcl-core-types",
  "tcl-dialect",
- "tcl-expr",
- "tcl-ir",
+ "tcl-irules",
  "tcl-lexer",
- "tcl-model",
- "tcl-names",
- "tcl-native-model",
- "tcl-regex",
  "tcl-registry",
- "tcl-runtime-api",
- "tcl-source",
+ "tcl-sslictcl",
  "tcl-syntax",
- "tcl-values",
- "thiserror",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "tcl-catalogue"
+name = "tcl-bytecode"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
- "tcl-dialect-jim",
- "tcl-dialect-tcl",
- "tcl-lib-aes",
- "tcl-lib-argparse",
- "tcl-lib-ascii85",
- "tcl-lib-asn",
- "tcl-lib-autoproxy",
- "tcl-lib-base32",
- "tcl-lib-base32-core",
- "tcl-lib-base32-hex",
- "tcl-lib-base64",
- "tcl-lib-bee",
- "tcl-lib-bench",
- "tcl-lib-bench-in",
- "tcl-lib-bench-out-csv",
- "tcl-lib-bench-out-text",
- "tcl-lib-bibtex",
- "tcl-lib-blowfish",
- "tcl-lib-bpf",
- "tcl-lib-cksum",
- "tcl-lib-clay",
- "tcl-lib-cmdline",
- "tcl-lib-comm",
- "tcl-lib-control",
- "tcl-lib-cookiejar",
- "tcl-lib-counter",
- "tcl-lib-crc16",
- "tcl-lib-crc32",
- "tcl-lib-cron",
- "tcl-lib-csv",
- "tcl-lib-debug",
- "tcl-lib-defer",
- "tcl-lib-des",
- "tcl-lib-dns",
- "tcl-lib-doctools",
- "tcl-lib-doctools-changelog",
- "tcl-lib-doctools-cvs",
- "tcl-lib-doctools-html-cssdefaults",
- "tcl-lib-doctools-idx",
- "tcl-lib-doctools-msgcat",
- "tcl-lib-doctools-nroff-man-macros",
- "tcl-lib-doctools-toc",
- "tcl-lib-expect",
- "tcl-lib-fileutil",
- "tcl-lib-fileutil-magic-cgen",
- "tcl-lib-fileutil-magic-filetype",
- "tcl-lib-fileutil-magic-rt",
- "tcl-lib-fileutil-traverse",
- "tcl-lib-ftp",
- "tcl-lib-generator",
- "tcl-lib-gpx",
- "tcl-lib-grammar-fa-op",
- "tcl-lib-grammar-me-cpu",
- "tcl-lib-grammar-me-cpu-gasm",
- "tcl-lib-grammar-me-tcl",
- "tcl-lib-grammar-peg-interp",
- "tcl-lib-hook",
- "tcl-lib-html",
- "tcl-lib-htmlparse",
- "tcl-lib-http",
- "tcl-lib-iapps",
- "tcl-lib-imap4",
- "tcl-lib-inifile",
- "tcl-lib-interp",
- "tcl-lib-ip",
- "tcl-lib-irc",
- "tcl-lib-irules",
- "tcl-lib-itcl",
- "tcl-lib-javascript",
- "tcl-lib-jpeg",
- "tcl-lib-json",
- "tcl-lib-lambda",
- "tcl-lib-ldap",
- "tcl-lib-log",
- "tcl-lib-logger",
- "tcl-lib-logger-utils",
- "tcl-lib-map-slippy",
- "tcl-lib-mapproj",
- "tcl-lib-markdown",
- "tcl-lib-math",
- "tcl-lib-math-bignum",
- "tcl-lib-math-calculus",
- "tcl-lib-math-combinatorics",
- "tcl-lib-math-complexnumbers",
- "tcl-lib-math-constants",
- "tcl-lib-math-decimal",
- "tcl-lib-math-exact",
- "tcl-lib-math-figurate",
- "tcl-lib-math-filters",
- "tcl-lib-math-fourier",
- "tcl-lib-math-fuzzy",
- "tcl-lib-math-geometry",
- "tcl-lib-math-interpolate",
- "tcl-lib-math-linearalgebra",
- "tcl-lib-math-optimize",
- "tcl-lib-math-pca",
- "tcl-lib-math-polynomials",
- "tcl-lib-math-probopt",
- "tcl-lib-math-rationalfunctions",
- "tcl-lib-math-roman",
- "tcl-lib-math-special",
- "tcl-lib-math-statistics",
- "tcl-lib-math-trig",
- "tcl-lib-md4",
- "tcl-lib-md5",
- "tcl-lib-md5crypt",
- "tcl-lib-mime",
- "tcl-lib-mkdoc",
- "tcl-lib-msgcat",
- "tcl-lib-multiplexer",
- "tcl-lib-nameserv",
- "tcl-lib-nameserv-common",
- "tcl-lib-nameserv-server",
- "tcl-lib-namespacex",
- "tcl-lib-ncgi",
- "tcl-lib-nettool",
- "tcl-lib-nmea",
- "tcl-lib-oauth",
- "tcl-lib-oo-util",
- "tcl-lib-opt",
- "tcl-lib-otp",
- "tcl-lib-page-pluginmgr",
- "tcl-lib-page-util-flow",
- "tcl-lib-page-util-norm-lemon",
- "tcl-lib-page-util-norm-peg",
- "tcl-lib-page-util-peg",
- "tcl-lib-page-util-quote",
- "tcl-lib-picoirc",
- "tcl-lib-pki",
- "tcl-lib-platform",
- "tcl-lib-platform-shell",
- "tcl-lib-png",
- "tcl-lib-pop3",
- "tcl-lib-processman",
- "tcl-lib-profiler",
- "tcl-lib-pt-peg",
- "tcl-lib-pt-rde",
- "tcl-lib-rc4",
- "tcl-lib-rcs",
- "tcl-lib-report",
- "tcl-lib-rest",
- "tcl-lib-ripemd128",
- "tcl-lib-ripemd160",
- "tcl-lib-safe",
- "tcl-lib-sasl",
- "tcl-lib-sha1",
- "tcl-lib-sha256",
- "tcl-lib-simulation-annealing",
- "tcl-lib-simulation-montecarlo",
- "tcl-lib-simulation-random",
- "tcl-lib-smtp",
- "tcl-lib-smtpd",
- "tcl-lib-snit",
- "tcl-lib-soundex",
- "tcl-lib-spectcl",
- "tcl-lib-sslictcl",
- "tcl-lib-stdlib-core",
- "tcl-lib-stooop",
- "tcl-lib-stringprep",
- "tcl-lib-struct-disjointset",
- "tcl-lib-struct-graph",
- "tcl-lib-struct-list",
- "tcl-lib-struct-map",
- "tcl-lib-struct-matrix",
- "tcl-lib-struct-pool",
- "tcl-lib-struct-prioqueue",
- "tcl-lib-struct-queue",
- "tcl-lib-struct-set",
- "tcl-lib-struct-stack",
- "tcl-lib-struct-tree",
- "tcl-lib-sum",
- "tcl-lib-tar",
- "tcl-lib-tcl-chan-cat",
- "tcl-lib-tcl-chan-core",
- "tcl-lib-tcl-chan-events",
- "tcl-lib-tcl-chan-facade",
- "tcl-lib-tcl-chan-fifo",
- "tcl-lib-tcl-chan-fifo2",
- "tcl-lib-tcl-chan-halfpipe",
- "tcl-lib-tcl-chan-memchan",
- "tcl-lib-tcl-chan-null",
- "tcl-lib-tcl-chan-nullzero",
- "tcl-lib-tcl-chan-random",
- "tcl-lib-tcl-chan-std",
- "tcl-lib-tcl-chan-string",
- "tcl-lib-tcl-chan-textwindow",
- "tcl-lib-tcl-chan-variable",
- "tcl-lib-tcl-chan-zero",
- "tcl-lib-tcl-randomseed",
- "tcl-lib-tcl-transform-adler32",
- "tcl-lib-tcl-transform-base64",
- "tcl-lib-tcl-transform-core",
- "tcl-lib-tcl-transform-counter",
- "tcl-lib-tcl-transform-crc32",
- "tcl-lib-tcl-transform-hex",
- "tcl-lib-tcl-transform-identity",
- "tcl-lib-tcl-transform-limitsize",
- "tcl-lib-tcl-transform-observe",
- "tcl-lib-tcl-transform-otp",
- "tcl-lib-tcl-transform-rot",
- "tcl-lib-tcl-transform-spacer",
- "tcl-lib-tcl-transform-zlib",
- "tcl-lib-tcltest",
- "tcl-lib-term-ansi-code",
- "tcl-lib-term-ansi-code-attr",
- "tcl-lib-term-ansi-code-ctrl",
- "tcl-lib-term-ansi-code-macros",
- "tcl-lib-term-ansi-ctrl-unix",
- "tcl-lib-term-ansi-send",
- "tcl-lib-term-send",
- "tcl-lib-test-harness",
- "tcl-lib-textutil",
- "tcl-lib-textutil-adjust",
- "tcl-lib-textutil-patch",
- "tcl-lib-textutil-repeat",
- "tcl-lib-textutil-split",
- "tcl-lib-textutil-string",
- "tcl-lib-textutil-tabify",
- "tcl-lib-textutil-trim",
- "tcl-lib-textutil-wcswidth",
- "tcl-lib-thread",
- "tcl-lib-ticklecharts",
- "tcl-lib-tie",
- "tcl-lib-tiff",
- "tcl-lib-time",
- "tcl-lib-tk",
- "tcl-lib-tmsh",
- "tcl-lib-uevent",
- "tcl-lib-unicode",
- "tcl-lib-units",
- "tcl-lib-uri",
- "tcl-lib-uuencode",
- "tcl-lib-uuid",
- "tcl-lib-websocket",
- "tcl-lib-yaml",
- "tcl-lib-yencode",
- "tcl-lib-zipfile-decode",
- "tcl-registry",
+ "postcard",
+ "serde",
+ "tcl-dialect",
+ "tcl-lexer",
+ "tcl-runtime-api",
+ "tcl-syntax",
+]
+
+[[package]]
+name = "tcl-cache"
+version = "0.1.0"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
+dependencies = [
+ "getrandom 0.4.4",
+ "hmac",
+ "lz4_flex",
+ "postcard",
+ "redb",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tcl-userdirs",
+ "xxhash-rust",
 ]
 
 [[package]]
 name = "tcl-cmd-core"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
- "data-encoding",
  "jiff",
+ "libm",
  "md-5",
  "sha1",
  "sha2",
- "tcl-core-types",
  "tcl-dialect",
- "tcl-numeric",
  "tcl-platform",
  "tcl-runtime-api",
  "tcl-syntax",
+ "unicode-normalization",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "tcl-compiler"
+version = "0.1.0"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
+dependencies = [
+ "bitflags",
+ "num-bigint 0.5.1",
+ "num-integer",
+ "num-traits",
+ "regex",
+ "rustc-hash",
+ "serde",
+ "tcl-bytecode",
+ "tcl-cmd-core",
+ "tcl-core-types",
+ "tcl-dialect",
+ "tcl-lexer",
+ "tcl-regex",
+ "tcl-registry",
+ "tcl-runtime-api",
+ "tcl-syntax",
+ "thiserror 2.0.21",
+ "unicode-general-category",
+ "xxhash-rust",
 ]
 
 [[package]]
 name = "tcl-core-types"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-
-[[package]]
-name = "tcl-diagnostics"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "rustc-hash",
- "tcl-analysis",
- "tcl-binding",
- "tcl-cmd-core",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-expr",
- "tcl-ir",
- "tcl-lexer",
- "tcl-lowering",
- "tcl-model",
- "tcl-names",
- "tcl-native-model",
- "tcl-regex",
- "tcl-registry",
- "tcl-runtime-api",
- "tcl-source",
- "tcl-syntax",
- "tcl-unit",
- "tcl-values",
- "unicode-general-category",
-]
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 
 [[package]]
 name = "tcl-diagram"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
  "serde_json",
- "tcl-binding",
- "tcl-diagnostics",
+ "tcl-compiler",
  "tcl-dialect",
- "tcl-expr",
- "tcl-irules",
  "tcl-lexer",
- "tcl-model",
  "tcl-registry",
- "tcl-source",
  "tcl-syntax",
- "tcl-unit",
 ]
 
 [[package]]
 name = "tcl-dialect"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-core-types",
-]
-
-[[package]]
-name = "tcl-dialect-jim"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-core-types",
- "tcl-dialect",
- "tcl-dialect-tcl",
- "tcl-native-model",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-dialect-tcl"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-cmd-core",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-lexer",
- "tcl-native-model",
- "tcl-regex",
- "tcl-registry",
- "tcl-runtime-api",
- "tcl-syntax",
-]
-
-[[package]]
-name = "tcl-expr"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "libm",
- "num-bigint 0.5.1",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-lexer",
- "tcl-numeric",
-]
-
-[[package]]
-name = "tcl-ide-diagnostics"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "serde",
- "serde_json",
- "tcl-binding",
- "tcl-core-types",
- "tcl-diagnostics",
- "tcl-dialect",
- "tcl-ide-model",
- "tcl-lexer",
- "tcl-model",
- "tcl-optimiser",
- "tcl-registry",
- "tcl-source",
- "tcl-source-store",
- "tcl-syntax",
- "tcl-unit",
-]
-
-[[package]]
-name = "tcl-ide-model"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "getrandom 0.2.17",
- "serde",
- "tcl-binding",
- "tcl-cmd-core",
- "tcl-core-types",
- "tcl-diagnostics",
- "tcl-dialect",
- "tcl-lexer",
- "tcl-model",
- "tcl-names",
- "tcl-native-model",
- "tcl-regex",
- "tcl-registry",
- "tcl-source",
- "tcl-syntax",
- "tcl-unit",
-]
-
-[[package]]
-name = "tcl-ir"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "rustc-hash",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-expr",
- "tcl-lexer",
- "tcl-model",
- "tcl-names",
- "tcl-native-model",
- "tcl-registry",
- "tcl-runtime-api",
- "tcl-source",
- "tcl-syntax",
-]
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 
 [[package]]
 name = "tcl-irules"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
- "regex",
- "rustc-hash",
  "serde",
  "serde_json",
- "tcl-analysis",
- "tcl-binding",
+ "tcl-compiler",
  "tcl-core-types",
- "tcl-diagnostics",
  "tcl-dialect",
- "tcl-expr",
- "tcl-ir",
  "tcl-lexer",
- "tcl-lowering",
- "tcl-model",
- "tcl-names",
  "tcl-registry",
- "tcl-source",
  "tcl-syntax",
- "tcl-unit",
- "tcl-values",
 ]
 
 [[package]]
 name = "tcl-lexer"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
- "bytecount",
  "tcl-core-types",
  "tcl-dialect",
- "thiserror",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "tcl-lib-aes"
+name = "tcl-lsp-core"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-argparse"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-ascii85"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-asn"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-autoproxy"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-base32"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-cmd-core",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-base32-core"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-base32-hex"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-cmd-core",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-base64"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-bee"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-bench"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-bench-in"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-bench-out-csv"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-bench-out-text"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-bibtex"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-blowfish"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-bpf"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-cksum"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-clay"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-cmdline"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-comm"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-control"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-cookiejar"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-counter"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-crc16"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-crc32"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-cron"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-csv"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-debug"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-defer"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-des"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-dns"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-doctools"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-doctools-changelog"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-doctools-cvs"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-doctools-html-cssdefaults"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-doctools-idx"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-doctools-msgcat"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-doctools-nroff-man-macros"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-doctools-toc"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-expect"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-fileutil"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-fileutil-magic-cgen"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-fileutil-magic-filetype"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-fileutil-magic-rt"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-fileutil-traverse"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-ftp"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-generator"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-gpx"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-grammar-fa-op"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-grammar-me-cpu"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-grammar-me-cpu-gasm"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-grammar-me-tcl"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-grammar-peg-interp"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-hook"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-html"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-htmlparse"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-http"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-iapps"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-imap4"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-inifile"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-interp"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-ip"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-irc"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-irules"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-cmd-core",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-itcl"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-javascript"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-jpeg"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-json"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-lambda"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-ldap"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-log"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-logger"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-logger-utils"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-map-slippy"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-mapproj"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-markdown"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-bignum"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-calculus"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-combinatorics"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-complexnumbers"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-constants"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-decimal"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-exact"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-figurate"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-filters"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-fourier"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-fuzzy"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-geometry"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-interpolate"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-linearalgebra"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-optimize"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-pca"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-polynomials"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-probopt"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-rationalfunctions"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-roman"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-special"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-statistics"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-math-trig"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-md4"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-md5"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-md5crypt"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-mime"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-mkdoc"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-msgcat"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-multiplexer"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-nameserv"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-nameserv-common"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-nameserv-server"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-namespacex"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-ncgi"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-nettool"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-nmea"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-oauth"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-oo-util"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-opt"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-otp"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-page-pluginmgr"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-page-util-flow"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-page-util-norm-lemon"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-page-util-norm-peg"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-page-util-peg"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-page-util-quote"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-picoirc"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-pki"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-platform"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-platform-shell"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-png"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-pop3"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-processman"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-profiler"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-pt-peg"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-pt-rde"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-rc4"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-rcs"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-report"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-rest"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-ripemd128"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-ripemd160"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-safe"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-sasl"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-sha1"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-sha256"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-simulation-annealing"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-simulation-montecarlo"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-simulation-random"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-smtp"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-smtpd"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-snit"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-soundex"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-spectcl"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-sslictcl"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-stdlib-core"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-stooop"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-stringprep"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-disjointset"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-graph"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-list"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-map"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-matrix"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-pool"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-prioqueue"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-queue"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-set"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-stack"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-struct-tree"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-sum"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tar"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-cat"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-core"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-events"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-facade"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-fifo"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-fifo2"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-halfpipe"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-memchan"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-null"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-nullzero"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-random"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-std"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-string"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-textwindow"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-variable"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-chan-zero"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-randomseed"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-adler32"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-base64"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-core"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-counter"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-crc32"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-hex"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-identity"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-limitsize"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-observe"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-otp"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-rot"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-spacer"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcl-transform-zlib"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tcltest"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-term-ansi-code"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-term-ansi-code-attr"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-term-ansi-code-ctrl"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-term-ansi-code-macros"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-term-ansi-ctrl-unix"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-term-ansi-send"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-term-send"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-test-harness"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-textutil"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-textutil-adjust"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-textutil-patch"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-textutil-repeat"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-textutil-split"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-textutil-string"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-textutil-tabify"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-textutil-trim"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-textutil-wcswidth"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-thread"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-ticklecharts"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tie"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tiff"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-time"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tk"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-tmsh"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-dialect",
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-uevent"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-unicode"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-units"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-uri"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-uuencode"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-uuid"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-websocket"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-yaml"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-yencode"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lib-zipfile-decode"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-registry",
-]
-
-[[package]]
-name = "tcl-lowering"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "bitflags",
+ "postcard",
+ "redb",
+ "regex",
  "rustc-hash",
- "tcl-binding",
- "tcl-cmd-core",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-expr",
- "tcl-ir",
- "tcl-lexer",
- "tcl-model",
- "tcl-names",
- "tcl-native-model",
- "tcl-registry",
- "tcl-runtime-api",
- "tcl-source",
- "tcl-syntax",
- "tcl-values",
-]
-
-[[package]]
-name = "tcl-model"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "bitflags",
+ "serde",
+ "serde-reflection",
  "serde_json",
+ "tcl-bigip",
+ "tcl-cache",
  "tcl-cmd-core",
+ "tcl-compiler",
  "tcl-core-types",
  "tcl-dialect",
+ "tcl-irules",
  "tcl-lexer",
- "tcl-names",
- "tcl-native-model",
+ "tcl-pkg-model",
+ "tcl-regex",
  "tcl-registry",
+ "tcl-sslictcl",
  "tcl-syntax",
+ "xxhash-rust",
 ]
 
 [[package]]
-name = "tcl-names"
+name = "tcl-pkg-model"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
- "rustc-hash",
- "tcl-core-types",
+ "regex",
+ "serde_json",
  "tcl-dialect",
  "tcl-lexer",
- "tcl-native-model",
- "tcl-registry",
- "tcl-runtime-api",
  "tcl-syntax",
-]
-
-[[package]]
-name = "tcl-native-model"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "sha2",
- "tcl-cmd-core",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-lexer",
- "tcl-runtime-api",
- "tcl-syntax",
-]
-
-[[package]]
-name = "tcl-numeric"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "num-bigint 0.5.1",
- "num-integer",
- "num-traits",
- "tcl-core-types",
- "tcl-dialect",
-]
-
-[[package]]
-name = "tcl-optimiser"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-analysis",
- "tcl-binding",
- "tcl-cmd-core",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-expr",
- "tcl-ir",
- "tcl-lexer",
- "tcl-lowering",
- "tcl-model",
- "tcl-names",
- "tcl-native-model",
- "tcl-registry",
- "tcl-runtime-api",
- "tcl-source",
- "tcl-syntax",
- "tcl-unit",
- "tcl-values",
 ]
 
 [[package]]
 name = "tcl-platform"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
  "jiff",
- "libc",
- "serde_json",
 ]
 
 [[package]]
 name = "tcl-regex"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
  "tcl-cmd-core",
  "tcl-core-types",
- "tcl-syntax",
 ]
 
 [[package]]
 name = "tcl-registry"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
  "bitflags",
  "rustc-hash",
- "serde",
- "serde_json",
  "sha2",
  "smallvec",
  "tcl-cmd-core",
  "tcl-core-types",
  "tcl-dialect",
  "tcl-lexer",
- "tcl-native-model",
  "tcl-regex",
  "tcl-runtime-api",
  "tcl-syntax",
@@ -4992,42 +3769,17 @@ dependencies = [
 [[package]]
 name = "tcl-runtime-api"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
+ "serde",
  "tcl-core-types",
  "tcl-dialect",
- "tcl-lexer",
- "tcl-platform",
- "tcl-syntax",
-]
-
-[[package]]
-name = "tcl-source"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "strsim",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-lexer",
- "tcl-syntax",
-]
-
-[[package]]
-name = "tcl-source-store"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "fluent-uri",
- "tcl-cmd-core",
- "tcl-dialect",
- "tcl-platform",
 ]
 
 [[package]]
 name = "tcl-sslictcl"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
  "base64 0.23.1",
  "getrandom 0.2.17",
@@ -5038,10 +3790,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tcl-compiler",
  "tcl-core-types",
- "tcl-dialect",
  "tcl-lexer",
- "tcl-source",
  "tcl-syntax",
  "x509-parser",
 ]
@@ -5049,78 +3800,21 @@ dependencies = [
 [[package]]
 name = "tcl-syntax"
 version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 dependencies = [
  "bitflags",
- "num-bigint 0.5.1",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-expr",
- "tcl-lexer",
- "tcl-numeric",
- "tcl-value-syntax",
-]
-
-[[package]]
-name = "tcl-unit"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "bitflags",
- "imbl",
- "num-bigint 0.5.1",
- "num-integer",
- "num-traits",
- "rustc-hash",
- "tcl-analysis",
- "tcl-binding",
- "tcl-cmd-core",
- "tcl-core-types",
- "tcl-dialect",
- "tcl-expr",
- "tcl-ir",
- "tcl-lexer",
- "tcl-lowering",
- "tcl-model",
- "tcl-names",
- "tcl-native-model",
- "tcl-regex",
- "tcl-registry",
- "tcl-runtime-api",
- "tcl-source",
- "tcl-syntax",
- "tcl-values",
- "thiserror",
-]
-
-[[package]]
-name = "tcl-value-syntax"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
- "tcl-core-types",
- "tcl-dialect",
- "tcl-lexer",
-]
-
-[[package]]
-name = "tcl-values"
-version = "0.1.0"
-source = "git+https://github.com/bitwisecook/tcl-lsp?rev=ab37e1e750865d6677f4171ae97452ee3e84d38c#ab37e1e750865d6677f4171ae97452ee3e84d38c"
-dependencies = [
+ "libm",
  "num-bigint 0.5.1",
  "num-integer",
  "num-traits",
  "tcl-dialect",
- "tcl-expr",
  "tcl-lexer",
- "tcl-names",
- "tcl-native-model",
- "tcl-registry",
- "tcl-runtime-api",
- "tcl-source",
- "tcl-syntax",
 ]
+
+[[package]]
+name = "tcl-userdirs"
+version = "0.1.0"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
 
 [[package]]
 name = "tendril"
@@ -5133,11 +3827,31 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
+version = "1.0.69"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52"
+dependencies = [
+ "thiserror-impl 1.0.69",
+]
+
+[[package]]
+name = "thiserror"
 version = "2.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
 dependencies = [
- "thiserror-impl",
+ "thiserror-impl 2.0.21",
+]
+
+[[package]]
+name = "thiserror-impl"
+version = "1.0.69"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4fee6c4efc90059e10f81e6d42c60a18f76588c3d74cb83a0b242a2b6c7504c1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -5182,6 +3896,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
 name = "tls-parser"
 version = "0.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5193,6 +3913,46 @@ dependencies = [
  "phf 0.11.3",
  "phf_codegen 0.11.3",
  "rusticata-macros 4.1.0",
+]
+
+[[package]]
+name = "tokio"
+version = "1.55.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
+dependencies = [
+ "bytes",
+ "libc",
+ "mio",
+ "pin-project-lite",
+ "socket2",
+ "tokio-macros",
+ "windows-link 0.101.0",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "tokio-util"
+version = "0.7.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e464cf451ba96ebfc6f9b6542f17ee8b8956e33f1e40d9690624e59d7a7f8a4b"
+dependencies = [
+ "bytes",
+ "futures-core",
+ "futures-sink",
+ "futures-util",
+ "pin-project-lite",
+ "tokio",
 ]
 
 [[package]]
@@ -5247,6 +4007,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
+name = "typeid"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc7d623258602320d5c55d1bc22793b57daff0ec7efc270ea7d55ce1d5f5471c"
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5271,6 +4037,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.13.3"
+source = "git+https://github.com/bitwisecook/tcl-lsp?tag=bigip-integration-v1-traffic-map#f1f4eedb1bfa3d9f7ba77fa1d063bfaa8280a6eb"
+
+[[package]]
+name = "universal-hash"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4987bdc12753382e0bec4a65c50738ffaabc998b9cdd1f952fb5f39b0048a96"
+dependencies = [
+ "crypto-common",
+ "ctutils",
+]
+
+[[package]]
 name = "unsafe-libyaml"
 version = "0.2.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5281,6 +4071,41 @@ name = "untrusted"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
+
+[[package]]
+name = "ureq"
+version = "3.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d14ef2a0a9a4a8ae4425f87bf7e33a29dcbb7ccfa382d5becaae62dca7e588a4"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "log",
+ "percent-encoding",
+ "rustls",
+ "rustls-pki-types",
+ "ureq-proto",
+ "utf8-zero",
+ "webpki-roots",
+]
+
+[[package]]
+name = "ureq-proto"
+version = "0.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cab9375d563e483ef4fa1268fbd7c0fefc0e39598920872e1e7eff4f05210b57"
+dependencies = [
+ "base64 0.23.1",
+ "http",
+ "httparse",
+ "log",
+]
+
+[[package]]
+name = "utf8-zero"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8c0a043c9540bae7c578c88f91dda8bd82e59ae27c21baca69c8b191aaf5a6e"
 
 [[package]]
 name = "uuid"
@@ -5309,6 +4134,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "walkdir"
+version = "2.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
+dependencies = [
+ "same-file",
+ "winapi-util",
+]
+
+[[package]]
 name = "wasi"
 version = "0.11.1+wasi-snapshot-preview1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5324,6 +4159,17 @@ dependencies = [
  "rustversion",
  "wasm-bindgen-macro",
  "wasm-bindgen-shared",
+]
+
+[[package]]
+name = "wasm-bindgen-futures"
+version = "0.4.80"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e14e0327cb5368ad60ccb22d04a9827a693c95a926d8d125e9fa39e0baec501"
+dependencies = [
+ "js-sys",
+ "tokio",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -5359,6 +4205,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "web-time"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "web_atoms"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5371,13 +4227,88 @@ dependencies = [
 ]
 
 [[package]]
-name = "wide"
-version = "0.7.33"
+name = "webpki-roots"
+version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ce5da8ecb62bcd8ec8b7ea19f69a51275e91299be594ea5cc6ef7819e16cd03"
+checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
 dependencies = [
- "bytemuck",
- "safe_arch",
+ "rustls-pki-types",
+]
+
+[[package]]
+name = "winapi-util"
+version = "0.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
+dependencies = [
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "windows"
+version = "0.62.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "527fadee13e0c05939a6a05d5bd6eec6cd2e3dbd648b9f8e447c6518133d8580"
+dependencies = [
+ "windows-collections",
+ "windows-core",
+ "windows-future",
+ "windows-numerics",
+]
+
+[[package]]
+name = "windows-collections"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "23b2d95af1a8a14a3c7367e1ed4fc9c20e0a26e79551b1454d72583c97cc6610"
+dependencies = [
+ "windows-core",
+]
+
+[[package]]
+name = "windows-core"
+version = "0.62.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8e83a14d34d0623b51dce9581199302a221863196a1dde71a7663a4c2be9deb"
+dependencies = [
+ "windows-implement",
+ "windows-interface",
+ "windows-link 0.2.1",
+ "windows-result",
+ "windows-strings",
+]
+
+[[package]]
+name = "windows-future"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1d6f90251fe18a279739e78025bd6ddc52a7e22f921070ccdc67dde84c605cb"
+dependencies = [
+ "windows-core",
+ "windows-link 0.2.1",
+ "windows-threading",
+]
+
+[[package]]
+name = "windows-implement"
+version = "0.60.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "053e2e040ab57b9dc951b72c264860db7eb3b0200ba345b4e4c3b14f67855ddf"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "windows-interface"
+version = "0.59.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f316c4a2570ba26bbec722032c4099d8c8bc095efccdc15688708623367e358"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -5385,6 +4316,40 @@ name = "windows-link"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+
+[[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
+name = "windows-numerics"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e2e40844ac143cdb44aead537bbf727de9b044e107a0f1220392177d15b0f26"
+dependencies = [
+ "windows-core",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-result"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7781fa89eaf60850ac3d2da7af8e5242a5ea78d1a11c49bf2910bb5a73853eb5"
+dependencies = [
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-strings"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7837d08f69c77cf6b07689544538e017c1bfcf57e34b4c0ff58e6c2cd3b37091"
+dependencies = [
+ "windows-link 0.2.1",
+]
 
 [[package]]
 name = "windows-sys"
@@ -5401,7 +4366,7 @@ version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -5418,6 +4383,15 @@ dependencies = [
  "windows_x86_64_gnu",
  "windows_x86_64_gnullvm",
  "windows_x86_64_msvc",
+]
+
+[[package]]
+name = "windows-threading"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3949bd5b99cafdf1c7ca86b43ca564028dfe27d66958f2470940f73d86d75b37"
+dependencies = [
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -5503,7 +4477,7 @@ dependencies = [
  "oid-registry",
  "ring",
  "rusticata-macros 4.1.0",
- "thiserror",
+ "thiserror 2.0.21",
  "time",
 ]
 
@@ -5522,6 +4496,12 @@ name = "xml-rs"
 version = "0.8.29"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
+
+[[package]]
+name = "xxhash-rust"
+version = "0.8.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
 
 [[package]]
 name = "zeroize"

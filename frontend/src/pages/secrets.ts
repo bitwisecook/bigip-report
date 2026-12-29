@@ -12,7 +12,8 @@
   function wire(panel) {
     var rows = Array.prototype.slice.call(panel.querySelectorAll("tr.secret-row"));
     var revealable = rows.filter(function (r) { return r.querySelector(".secret-reveal"); });
-    var encrypted = rows.length - revealable.length;
+    var hidden = panel.querySelectorAll("tr.secret-row[data-hidden]").length;
+    var encrypted = rows.length - revealable.length - hidden;
 
     function toggle(row, show) {
       var val = row.querySelector(".secret-val");
@@ -35,6 +36,7 @@
     if (!summary) return;
     var parts = [];
     if (revealable.length) parts.push("<b>" + revealable.length + "</b> decrypted");
+    if (hidden) parts.push("<b>" + hidden + "</b> hidden");
     if (encrypted) parts.push("<b>" + encrypted + "</b> still encrypted (supply f5mku to reveal)");
     summary.innerHTML = parts.join(" · ");
     if (revealable.length) {
