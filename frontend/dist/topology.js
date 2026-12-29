@@ -3,13 +3,13 @@
 "use strict";
 (() => {
   var __toBinary = Uint8Array.fromBase64 || /* @__PURE__ */ (() => {
-    var table = new Uint8Array(128);
-    for (var i = 0; i < 64; i++) table[i < 26 ? i + 65 : i < 52 ? i + 71 : i < 62 ? i - 4 : i * 4 - 205] = i;
+    var table2 = new Uint8Array(128);
+    for (var i = 0; i < 64; i++) table2[i < 26 ? i + 65 : i < 52 ? i + 71 : i < 62 ? i - 4 : i * 4 - 205] = i;
     return (base64) => {
       var n = base64.length, bytes = new Uint8Array((n - (base64[n - 1] == "=") - (base64[n - 2] == "=")) * 3 / 4 | 0);
       for (var i2 = 0, j = 0; i2 < n; ) {
-        var c0 = table[base64.charCodeAt(i2++)], c1 = table[base64.charCodeAt(i2++)];
-        var c2 = table[base64.charCodeAt(i2++)], c3 = table[base64.charCodeAt(i2++)];
+        var c0 = table2[base64.charCodeAt(i2++)], c1 = table2[base64.charCodeAt(i2++)];
+        var c2 = table2[base64.charCodeAt(i2++)], c3 = table2[base64.charCodeAt(i2++)];
         bytes[j++] = c0 << 2 | c1 >> 4;
         bytes[j++] = c1 << 4 | c2 >> 2;
         bytes[j++] = c2 << 6 | c3;
@@ -626,10 +626,10 @@ custom report/nat-map translations -labels {file nat.csv}
     const apply = section.querySelector(".arch-apply");
     const reset = section.querySelector(".arch-reset");
     const payload = document.getElementById("f5-wasm")?.textContent?.trim();
-    const engine = embeddedEngine();
+    const engine2 = embeddedEngine();
     area.value = saved ?? starter;
     section.querySelector(".arch-editor-guide pre").textContent = DSL_GUIDE;
-    if (!engine || !payload) {
+    if (!engine2 || !payload) {
       apply.disabled = true;
       status.textContent = "The embedded query engine is required to preview changes.";
     }
@@ -670,7 +670,7 @@ custom report/nat-map translations -labels {file nat.csv}
       setTimeout(() => URL.revokeObjectURL(url), 1e3);
     });
     async function applyDefinition() {
-      if (!engine || !payload) return;
+      if (!engine2 || !payload) return;
       const text = area.value;
       if (!text.trim()) {
         status.textContent = "Enter an estate definition to preview it.";
@@ -678,9 +678,9 @@ custom report/nat-map translations -labels {file nat.csv}
       }
       apply.disabled = reset.disabled = true;
       try {
-        runtime.__f5qReady ?? (runtime.__f5qReady = engine(Uint8Array.from(atob(payload), (b) => b.charCodeAt(0))));
+        runtime.__f5qReady ?? (runtime.__f5qReady = engine2(Uint8Array.from(atob(payload), (b) => b.charCodeAt(0))));
         await runtime.__f5qReady;
-        const result = JSON.parse(engine.build_architecture(JSON.stringify(model.devices ?? []), text));
+        const result = JSON.parse(engine2.build_architecture(JSON.stringify(model.devices ?? []), text));
         if (result.manifestError) throw new Error(result.manifestError);
         const diagram = document.createElement("div");
         diagram.className = "arch-diagram diag-host";
