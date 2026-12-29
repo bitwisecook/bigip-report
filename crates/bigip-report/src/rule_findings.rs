@@ -7,6 +7,7 @@ use bigip_conf::rule_extract::find_embedded_rules;
 use tcl_ide_diagnostics::diagnostic_policy::{Directives, Finding};
 use tcl_ide_diagnostics::diagnostic_report::brace_expr_hints;
 use tcl_lexer::Span;
+use tcl_registry::f5::IruleModule;
 use tcl_unit::compilation_unit::CompilationUnit;
 
 const DIALECT: &str = "f5-irules";
@@ -29,7 +30,7 @@ pub(crate) fn embedded_irule_findings(source: &str) -> Vec<EmbeddedIruleFindings
             let start = u32::try_from(rule.body_start_offset).ok()?;
             let end = u32::try_from(rule.body_end_offset).ok()?;
             let text = tcl_lexer::normalise_lone_cr(&rule.body);
-            let mut findings = rule_findings(&text, version);
+            let mut findings = rule_findings(&text, version, rule.module);
             for finding in &mut findings {
                 let span = finding.span;
                 finding.span = Span::new(start + span.start(), start + span.end());
@@ -44,9 +45,10 @@ pub(crate) fn embedded_irule_findings(source: &str) -> Vec<EmbeddedIruleFindings
         .collect()
 }
 
-fn rule_findings(source: &str, version: Option<&str>) -> Vec<Finding> {
+fn rule_findings(source: &str, version: Option<&str>, module: IruleModule) -> Vec<Finding> {
     let analysis = tcl_irules::analyser()
         .with_bigip_version(version.map(str::to_owned))
+        .with_irule_module(Some(module))
         .analyse(source, DIALECT);
     let registry = tcl_registry::model::ingress::static_context_for(DIALECT).commands();
     let profile = tcl_registry::model::ingress::resolve_environment(DIALECT).analyser_profile();

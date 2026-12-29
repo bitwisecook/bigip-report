@@ -233,7 +233,7 @@ fn report_irule_diagnostics(
                 let finding = shown.finding;
                 let start = lines.position_at_utf16(finding.span.start(), source);
                 let end = lines.position_at_utf16(finding.span.end(), source);
-                let row = serde_json::json!({
+                let mut row = serde_json::json!({
                     "code": finding.code.as_str(),
                     "message": finding.message,
                     "severity": format!("{:?}", shown.severity).to_ascii_lowercase(),
@@ -246,6 +246,10 @@ fn report_irule_diagnostics(
                     "endColumn": end.character.get() + 1,
                     "tab": "rules",
                 });
+                if let Some(reference) = &finding.reference {
+                    row["advisory"] = serde_json::json!(reference.details);
+                    row["advisory"]["url"] = reference.url.as_str().into();
+                }
                 row
             })
             .collect::<Vec<_>>()
