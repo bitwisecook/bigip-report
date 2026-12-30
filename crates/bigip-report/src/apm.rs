@@ -26,6 +26,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use bigip_conf::object_names::{object_path_partition, owner_partition_reference_paths};
+use bigip_conf::parser::{ShellTokenKind, shell_tokens};
 use serde_json::{Map, Value as J};
 
 use crate::jutil::bstr;
@@ -72,158 +74,52 @@ impl Node {
     }
 }
 
-/// Split the config into top-level stanzas, returning `(header words, body)`
-/// for each. Quote-aware brace tracking so a value like
-/// `expression "expr {[mcget {x}] == 1}"` never unbalances the scan.
+/// Select complete stanzas from the same shell reader that owns the model.
 fn top_level_objects(src: &str) -> Vec<(Vec<String>, String)> {
-    let mut out = Vec::new();
-    let mut header = String::new();
-    let mut body = String::new();
-    let mut depth = 0usize;
-    let mut in_quote = false;
-    let mut escaped = false;
-
-    for ch in src.chars() {
-        if depth == 0 {
-            // Accumulating a stanza header up to its opening brace.
-            match ch {
-                '{' => {
-                    depth = 1;
-                    body.clear();
-                }
-                _ => header.push(ch),
-            }
-            continue;
-        }
-
-        // Inside a stanza body: copy verbatim, tracking depth and quotes.
-        if in_quote {
-            body.push(ch);
-            if escaped {
-                escaped = false;
-            } else if ch == '\\' {
-                escaped = true;
-            } else if ch == '"' {
-                in_quote = false;
-            }
-            continue;
-        }
-        match ch {
-            '"' => {
-                in_quote = true;
-                body.push(ch);
-            }
-            '{' => {
-                depth += 1;
-                body.push(ch);
-            }
-            '}' => {
-                depth -= 1;
-                if depth == 0 {
-                    let words: Vec<String> = header.split_whitespace().map(str::to_owned).collect();
-                    if !words.is_empty() {
-                        out.push((words, std::mem::take(&mut body)));
-                    }
-                    header.clear();
-                } else {
-                    body.push(ch);
-                }
-            }
-            _ => body.push(ch),
-        }
-    }
-    out
+    bigip_conf::parser::block_spans(src)
+        .filter(|block| block.closed)
+        .map(|block| {
+            (
+                bigip_conf::parser::tokenise_header(&src[block.header]),
+                src[block.body].to_owned(),
+            )
+        })
+        .collect()
 }
 
-/// Tokens of a TMSH body: words, block delimiters, and statement boundaries.
-enum Tok {
-    Word(String),
-    Open,
-    Close,
-    Break,
-}
-
-fn tokenise(body: &str) -> Vec<Tok> {
-    let mut toks = Vec::new();
-    let mut word = String::new();
-    let mut in_quote = false;
-    let mut escaped = false;
-    let flush = |word: &mut String, toks: &mut Vec<Tok>| {
-        if !word.is_empty() {
-            toks.push(Tok::Word(std::mem::take(word)));
-        }
-    };
-    for ch in body.chars() {
-        if in_quote {
-            if escaped {
-                word.push(ch);
-                escaped = false;
-            } else if ch == '\\' {
-                word.push(ch);
-                escaped = true;
-            } else if ch == '"' {
-                in_quote = false;
-            } else {
-                word.push(ch);
-            }
-            continue;
-        }
-        match ch {
-            '"' => in_quote = true,
-            '{' => {
-                flush(&mut word, &mut toks);
-                toks.push(Tok::Open);
-            }
-            '}' => {
-                flush(&mut word, &mut toks);
-                toks.push(Tok::Close);
-            }
-            '\n' => {
-                flush(&mut word, &mut toks);
-                toks.push(Tok::Break);
-            }
-            c if c.is_whitespace() => flush(&mut word, &mut toks),
-            c => word.push(c),
-        }
-    }
-    flush(&mut word, &mut toks);
-    toks
-}
-
-/// Parse a TMSH body into its child statements.
+/// Group the shared SCF word and shell delimiter tokens into APM properties.
 fn parse_body(body: &str) -> Vec<Node> {
-    let toks = tokenise(body);
-    let mut pos = 0;
-    parse_nodes(&toks, &mut pos)
-}
-
-fn parse_nodes(toks: &[Tok], pos: &mut usize) -> Vec<Node> {
+    let mut parents = Vec::<(Vec<Node>, Node)>::new();
     let mut nodes = Vec::new();
-    let mut cur = Node::default();
-    let flush = |cur: &mut Node, nodes: &mut Vec<Node>| {
-        if !cur.words.is_empty() || cur.has_block {
-            nodes.push(std::mem::take(cur));
+    let mut current = Node::default();
+    let finish = |current: &mut Node, nodes: &mut Vec<Node>| {
+        if !current.words.is_empty() || current.has_block {
+            nodes.push(std::mem::take(current));
         }
     };
-    while *pos < toks.len() {
-        match &toks[*pos] {
-            Tok::Word(w) => cur.words.push(w.clone()),
-            Tok::Break => flush(&mut cur, &mut nodes),
-            Tok::Open => {
-                *pos += 1;
-                cur.children = parse_nodes(toks, pos);
-                cur.has_block = true;
-                flush(&mut cur, &mut nodes);
+    for token in shell_tokens(body) {
+        match token.kind {
+            ShellTokenKind::Word => {
+                if let Some(word) = token.word_with_escapes() {
+                    current.words.push(word.into_owned());
+                }
             }
-            Tok::Close => {
-                flush(&mut cur, &mut nodes);
-                *pos += 1;
-                return nodes;
+            ShellTokenKind::Newline => finish(&mut current, &mut nodes),
+            ShellTokenKind::Open => {
+                parents.push((std::mem::take(&mut nodes), std::mem::take(&mut current)));
+            }
+            ShellTokenKind::Close => {
+                finish(&mut current, &mut nodes);
+                let Some((siblings, mut block)) = parents.pop() else {
+                    break;
+                };
+                block.children = std::mem::replace(&mut nodes, siblings);
+                block.has_block = true;
+                nodes.push(block);
             }
         }
-        *pos += 1;
     }
-    flush(&mut cur, &mut nodes);
+    finish(&mut current, &mut nodes);
     nodes
 }
 
@@ -247,11 +143,7 @@ fn leaf(path: &str) -> &str {
 }
 
 fn partition_of(path: &str) -> String {
-    if path.starts_with('/') {
-        path.split('/').nth(1).unwrap_or("").to_string()
-    } else {
-        String::new()
-    }
+    object_path_partition(path).unwrap_or_default().to_owned()
 }
 
 /// The full paths a virtual's profile reference could resolve to. A reference is
@@ -260,15 +152,9 @@ fn partition_of(path: &str) -> String {
 /// profiles by bare name, so resolve those against the virtual's own partition
 /// and the shared `/Common` fallback.
 fn profile_candidates(profile_ref: &str, virtual_full_path: &str) -> Vec<String> {
-    if profile_ref.starts_with('/') {
-        return vec![profile_ref.to_string()];
-    }
-    let mut out = vec![format!("/Common/{profile_ref}")];
-    let part = partition_of(virtual_full_path);
-    if !part.is_empty() && part != "Common" {
-        out.push(format!("/{part}/{profile_ref}"));
-    }
-    out
+    let mut candidates = owner_partition_reference_paths(profile_ref, virtual_full_path, "Common");
+    candidates.reverse();
+    candidates
 }
 
 /// Whether `virtual`'s profile list attaches the object at `target_full_path`.
@@ -797,7 +683,10 @@ mod tests {
             .iter()
             .filter_map(|n| n["label"].as_str())
             .collect();
-        assert!(!graph["edges"].as_array().expect("edges").is_empty());
+        assert_ne!(
+            graph["edges"].as_array().expect("edges").as_slice(),
+            [] as [serde_json::Value; 0]
+        );
         // The full walk reached the AAA server, the network-access resource, its
         // lease pool and a webtop — linking to everything.
         for needle in [

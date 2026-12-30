@@ -25,7 +25,7 @@ export interface GenerateOptions {
    * Report settings the builder persists / exports as JSON: the report *content*
    * copyright notice (distinct from the fixed tooling copyright), the Markdown
    * front-matter, and the logo. Serialised straight to the wasm `generate_report`
-   * settings argument. Empty object = no settings.
+   * `settings` option. Empty object = no settings.
    */
   settings?: ReportSettings;
   /** A reviewed JSON advisory file can replace the bundled VEX rules. */
@@ -87,12 +87,7 @@ interface WasmBindgen extends LiveRestCodec {
     sourcesJson: string,
     certFilesJson: string,
     forensicFilesJson: string,
-    title: string,
-    generatedAt: string,
-    embedConsole: boolean,
-    manifest: string,
-    reportId: string,
-    settingsJson: string,
+    optionsJson: string,
   ): string;
   // Optional — guarded with a presence check until every wasm build exports them.
   build_architecture?(devicesJson: string, manifest: string): string;
@@ -204,12 +199,14 @@ export class WasmBackend implements ReportBackend {
       JSON.stringify(sources),
       JSON.stringify(certFiles),
       JSON.stringify(forensicFiles),
-      opts.title,
-      opts.generatedAt,
-      opts.embedConsole,
-      opts.manifest,
-      opts.reportId,
-      JSON.stringify({ ...opts.settings, vexRules: opts.vexRules, vexComplete: opts.vexComplete, showSecrets: opts.showSecrets }),
+      JSON.stringify({
+        title: opts.title,
+        generatedAt: opts.generatedAt,
+        embedConsole: opts.embedConsole,
+        architectureManifest: opts.manifest,
+        reportId: opts.reportId,
+        settings: { ...opts.settings, vexRules: opts.vexRules, vexComplete: opts.vexComplete, showSecrets: opts.showSecrets },
+      }),
     );
     return { html, deviceCount: sources.length, locked: !!opts.showSecrets && secretTotal > 0 && !opts.masterKey };
   }

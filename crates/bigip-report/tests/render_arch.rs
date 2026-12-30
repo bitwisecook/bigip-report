@@ -58,6 +58,7 @@ fn render() -> String {
 
 #[test]
 fn architecture_section_renders() {
+    crate::install_surfaces();
     let html = render();
     assert!(
         html.contains("class=\"architecture\""),
@@ -85,6 +86,7 @@ fn architecture_section_renders() {
 
 #[test]
 fn gtm_and_firewall_tabs_render() {
+    crate::install_surfaces();
     let html = render();
     assert!(html.contains("data-panel=\"gtm\""), "GTM panel present");
     assert!(html.contains("app.example.com"), "wide-IP shown");
@@ -106,6 +108,7 @@ fn write_report_for_browser() {
 
 #[test]
 fn manifest_note_when_defined() {
+    crate::install_surfaces();
     let sources: Vec<Source> = vec![
         ("gtm.scf".to_string(), GTM.to_string()),
         ("ltm.scf".to_string(), LTM.to_string()),
@@ -118,4 +121,10 @@ fn manifest_note_when_defined() {
     let html = build_report(&sources, &opts).expect("renders");
     assert!(html.contains("from manifest"), "manifest note shown");
     assert!(html.contains("DNS Edge"), "manifest label applied");
+}
+
+/// Install the surfaces the binary installs, before a test's first registry
+/// read.
+fn install_surfaces() {
+    tcl_catalogue::install().expect("the surface set installs");
 }

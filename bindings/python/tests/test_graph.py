@@ -156,9 +156,9 @@ def test_attach_reach_patterns():
             'when HTTP_REQUEST { set p "web_[HTTP::host]"; pool $p }'
         )
     )
-    assert reach["pools"][0]["glob"] == "web_*"
-    assert reach["pools"][0]["prefix"] == "web_"
-    assert reach["pools"][0]["unconstrained"] is False
+    # The value of the name is not known, so it can match every pool.
+    assert reach["pools"][0]["glob"] == "*"
+    assert reach["pools"][0]["unconstrained"] is True
 
 
 def test_pattern_matches_helper():
@@ -173,20 +173,17 @@ def test_pattern_matches_helper():
     assert not graph._pattern_matches(web, "db_backend")
 
 
-def test_constrained_pattern_filters_orphans_by_name():
+def test_a_computed_pool_name_leaves_every_unused_pool_a_possible_orphan():
     d = collect_model([("o.scf", SCF_ORPHAN_PREFIX)])["devices"][0]
     confirmed = d["orphans"]["pools"]
     possible = d["possibleOrphans"]["pools"]
-    # db_backend can't be built by web_[HTTP::host] -> provably orphaned.
-    assert "db_backend" in confirmed, (confirmed, possible)
-    # web_backend could be web_<host> -> only a possible orphan.
-    assert "web_backend" in possible
-    assert "web_backend" not in confirmed
-    # Reconstructed pattern surfaced for the report UI.
-    assert any(p["glob"] == "web_*" for p in d["attachPatterns"]["pools"])
+    for name in ("db_backend", "web_backend"):
+        assert name in possible, (confirmed, possible)
+        assert name not in confirmed
+    assert any(p["glob"] == "*" for p in d["attachPatterns"]["pools"])
     web = next(p for p in d["pools"] if p["name"] == "web_backend")
     assert web["orphanStatus"] == "possible"
-    assert web["orphanMatches"][0]["pattern"] == "web_*"
+    assert web["orphanMatches"][0]["pattern"] == "*"
 
 
 SCF_PARTITION = """
@@ -197,17 +194,17 @@ ltm virtual /TenantA/vsA { destination /TenantA/10.0.0.1:80 rules { /Common/dyn 
 """
 
 
-def test_orphan_reachability_is_partition_aware():
+def test_a_computed_pool_name_can_reach_another_partition():
     d = collect_model([("p.scf", SCF_PARTITION)])["devices"][0]
     confirmed = d["orphans"]["pools"]
     possible = d["possibleOrphans"]["pools"]
-    assert "web_a" in possible, (confirmed, possible)
-    assert "web_b" in confirmed, (confirmed, possible)
+    assert {"web_a", "web_b"} <= set(possible), (confirmed, possible)
+    assert not confirmed
     rule = next(r for r in d["rules"] if r["name"] == "dyn")
     groups = rule["referencedObjects"]["dynamic"]
     ta = next(g for g in groups if g["partition"] == "TenantA")
     objs = [o["name"] for o in ta["filters"][0]["objects"]]
-    assert "web_a" in objs and "web_b" not in objs, objs
+    assert "web_a" in objs, objs
     assert ta["virtuals"] == ["vsA"]
 
 

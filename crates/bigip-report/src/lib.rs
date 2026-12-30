@@ -39,6 +39,7 @@ mod markdown;
 mod model;
 mod query;
 mod render;
+mod rule_findings;
 mod secrets;
 mod security;
 mod services;
@@ -67,3 +68,9 @@ pub use model::{
 pub use query::{Estate, LiveDevice, ReportError, Source};
 pub use render::{RenderOptions, build_estate_report, build_report, build_report_with_vex};
 pub use secrets::{collect_secrets, count_encrypted_secrets, decrypt_secrets};
+
+/// Install the shipped surfaces, as the binary does, before a test's first registry read.
+#[cfg(test)]
+pub(crate) fn install_surfaces() {
+    tcl_catalogue::install().expect("the surface set installs");
+}

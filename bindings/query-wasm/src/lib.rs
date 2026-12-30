@@ -20,6 +20,12 @@ use f5q_query::output;
 use f5q_query::value::Value;
 use f5q_query::{QueryOptions, run_query as engine_run_query};
 
+/// Install the command surfaces before any export reads the registry.
+#[wasm_bindgen(start)]
+pub fn start() {
+    tcl_catalogue::install().expect("the shipped surface set installs");
+}
+
 /// Run a `f5-query` expression against the embedded configs.
 ///
 /// * `expr` — the query expression.
